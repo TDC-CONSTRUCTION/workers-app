@@ -5152,8 +5152,14 @@
       const q = searchNorm(document.getElementById("tsSearch").value);
       let searched = scope.filter(w => workerMatch(w, q));
       // جوه مجموعة ومحدش منها طلع: ندوّر في كل العمال ونقول إنه مش في المجموعة
-      let outside = false;
-      if (inGroup && q && !searched.length) { searched = workers.filter(w => workerMatch(w, q)); outside = searched.length > 0; }
+      // جوه مجموعة: اللي في المجموعة الأول، وبعدهم اللي برّه المجموعة (عشان تقدر تضيفهم)
+      let outside = 0;
+      if (inGroup && q && tsGroupSel !== "none") {
+        const inIds = new Set(searched.map(w => w.id));
+        const extra = workers.filter(w => !inIds.has(w.id) && workerMatch(w, q));
+        outside = extra.length;
+        searched = searched.concat(extra);
+      }
       // محدش طلع خالص: يمكن في الأرشيف (ساب السكن)
       const archHit = q && !searched.length ? archivedWorkers.filter(w => workerMatch(w, q)).slice(0, 5) : [];
       const isIn = w => !!(tsRecords[w.id] && tsRecords[w.id].time_in);
@@ -5189,7 +5195,7 @@
       }
       if (archHit.length) document.getElementById("tsAbsent").innerHTML = `<div class="no-access" style="margin-bottom:10px; padding:12px; text-align:start"><b style="font-size:20px">🗂️</b> ${archHit.map(w => `<b>${gmEsc(w.name)}</b>`).join("، ")} في <b>الأرشيف</b> (متسجّل إنه ساب السكن${archHit[0].archived_at ? " يوم " + archHit[0].archived_at : ""})، عشان كده مش ظاهر في التايم شيت. لو رجع، رجّعه من صفحة الأرشيف.</div>`;
       else if (inGroup) document.getElementById("tsAbsent").innerHTML = outside
-        ? `<div class="no-access" style="margin-bottom:10px; padding:12px; text-align:start"><b style="font-size:20px">🔎</b> مفيش حد بالاسم ده في المجموعة دي، فدوّرت في كل العمال. لو عايز تضيفه للمجموعة دوس «➕ ضيفه هنا» جنب اسمه.</div>` : "";
+        ? `<div class="no-access" style="margin-bottom:10px; padding:12px; text-align:start"><b style="font-size:20px">🔎</b> ${searched.length > outside ? `${searched.length - outside} من المجموعة دي، و` : "مفيش حد من المجموعة دي، و"}${outside} من برّه المجموعة. اللي برّه المجموعة جنبه زرار «➕ ضيفه هنا».</div>` : "";
       else renderAbsentBox(date, absent);
 
       if (tsResult.length === 0) {
