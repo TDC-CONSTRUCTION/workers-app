@@ -552,6 +552,9 @@
       .ts-day input { flex: 1; min-width: 0; }
       #tsSearch { min-width: 0; width: 100%; }
       #tsBar > button { width: 100%; }
+    }
+    /* التايم شيت لما المساحة تضيق (موبايل، أو نص الشاشة جنب Excel): كروت بدل الجدول */
+    @media (max-width: 1150px) {
       #tsList > div { padding: 8px; }
       #tsList table, #tsList tbody { display: block; width: 100%; }
       #tsList tr.ts-head { display: none; }
@@ -562,8 +565,12 @@
       #tsList tr.ts-row td.ts-num { display: none; }
       #tsList tr.ts-row td.ts-who, #tsList tr.ts-row td.ts-state { grid-column: 1 / -1; }
       #tsList tr.ts-row td.ts-state { flex-direction: row; align-items: center; justify-content: space-between; }
-      #tsList td input[type="time"], #tsList .ts-ot { width: 100%; min-width: 0; }
+      #tsList td input[type="time"], #tsList .ts-ot { width: 100%; min-width: 0; box-sizing: border-box; }
       .ts-hours { align-self: flex-start; }
+    }
+    @media (min-width: 701px) and (max-width: 1150px) {
+      #tsList tbody { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; }
+      #tsList tr.ts-row { margin-bottom: 0; }
     }
       #carsList > div, #tsList > div { background: white; padding: 15px 20px; border-radius: 12px; overflow-x: auto; }
           /* السيارات */
