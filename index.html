@@ -863,6 +863,10 @@
     .pf-card { background: white; border-radius: 12px; padding: 12px 15px; }
     .pf-card h4 { margin: 0 0 10px !important; padding: 0 !important; background: none !important; color: #1e3a5f; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
     .pf-card h4 button { font-size: 13px; padding: 6px 12px; }
+    .pf-today { border-top: 4px solid #2563eb; }
+    .pf-today b { display: flex !important; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .pf-mini { font-size: 12px !important; padding: 4px 10px !important; border-radius: 8px; }
+    .pf-sel { font-size: 13px; padding: 4px 6px; border-radius: 8px; max-width: 100%; font-weight: normal; }
     .pf-top { display: grid; grid-template-columns: 300px 1fr; gap: 12px; }
     .pf-iqama { display: flex; flex-direction: column; gap: 8px; }
     .pf-iqama .img { border-radius: 10px; overflow: hidden; background: #f8fafc; border: 2px dashed #cbd5e1; min-height: 170px; display: flex; align-items: center; justify-content: center; flex-direction: column; color: #94a3b8; gap: 6px; }
@@ -3577,10 +3581,10 @@
       document.getElementById("archStats").innerHTML = card("all", archivedWorkers.length, "🗂️ إجمالي المؤرشفين") +
         Object.entries(reasons).sort((a, b) => b[1] - a[1]).map(([r, n]) => card(r, n, r)).join("");
 
-      const q = document.getElementById("archSearch").value.trim().toLowerCase();
+      const q = searchNorm(document.getElementById("archSearch").value);
       const result = archivedWorkers
         .filter(w => archFilter === "all" || (w.archive_reason || "أخرى") === archFilter)
-        .filter(w => !q || (w.name + " " + (w.idNo || "")).toLowerCase().includes(q))
+        .filter(w => workerMatch(w, q))
         .sort((a, b) => (b.archived_at || "").localeCompare(a.archived_at || ""));
       document.getElementById("archCount").textContent = "العدد: " + result.length;
 
@@ -3622,6 +3626,53 @@
 
     // ===== الملف الشامل للعامل =====
     let profileId = null;
+
+    // الملف الشامل: المجموعة وحضور النهارده (مربوطين بالتايم شيت)
+    function pfGroupHtml(w) {
+      const g = tgOf(tsMember[w.id]);
+      const label = g ? `${tgDept(g.department).icon} ${gmEsc(g.department)} · 👷 ${gmEsc(g.supervisor)}` : "بدون مجموعة";
+      if (!tsGroupsReady || !canOpen("timesheet") || !tsGroups.length) return label;
+      return `<span>${label}</span> <select class="no-print pf-sel" onchange="pfMoveGroup(${w.id}, this.value)">
+        <option value="__">${g ? "🔀 انقله لمجموعة..." : "➕ ضيفه لمجموعة..."}</option>
+        ${g ? '<option value="">❔ شيله من المجموعة</option>' : ""}
+        ${tgDeptList().filter(d => tsGroups.some(x => x.department === d.name)).map(d => `<optgroup label="${d.icon} ${gmEsc(d.name)}">${tsGroups.filter(x => x.department === d.name && (!g || x.id !== g.id)).map(x => `<option value="${x.id}">👷 ${gmEsc(x.supervisor)}</option>`).join("")}</optgroup>`).join("")}
+      </select>`;
+    }
+    async function pfMoveGroup(id, v) {
+      if (v === "__") return;
+      const error = v ? await saveTgMembers([id], [], Number(v)) : await saveTgMembers([], [id], null);
+      if (error) { alert("❌ محصلش حفظ: " + error.message); return; }
+      const box = document.getElementById("pfGroup");
+      if (box) box.innerHTML = pfGroupHtml(findWorker(id));
+      renderIfOpen("timesheet", showTimesheet);
+    }
+    async function pfLoadToday(w) {
+      const box = document.getElementById("pfToday");
+      if (!box) return;
+      const d = todayIso();
+      const { data, error } = await db.from("timesheet").select("*").eq("worker_id", w.id).eq("work_date", d);
+      if (profileId !== w.id || !document.getElementById("pfToday")) return;
+      if (error) { box.textContent = "❌ مشكلة في التحميل"; return; }
+      const r = data && data[0], here = r && r.time_in, can = canOpen("timesheet");
+      box.innerHTML = here
+        ? `<span class="badge ok">✅ حاضر</span> <small style="display:inline">دخل ${r.time_in.slice(0, 5)}${r.time_out ? " · خرج " + r.time_out.slice(0, 5) : ""}</small>${can ? ` <button class="no-print pf-mini" onclick="pfSetToday(${w.id}, false)" style="background:#fee2e2; color:#c0392b">✖ شيل الحضور</button>` : ""}`
+        : `<span class="badge bad">🚫 لسه ماتسجّلش</span>${can ? ` <button class="no-print pf-mini" onclick="pfSetToday(${w.id}, true)" style="background:#16a34a">✅ سجّل حضور</button>` : ""}`;
+    }
+    async function pfSetToday(id, on) {
+      const d = todayIso(), sameDay = document.getElementById("tsDate").value === d;
+      let error;
+      if (on) {
+        const row = { ...makeTsRow(id, DEFAULT_IN, 0), work_date: d };
+        ({ error } = await db.from("timesheet").upsert(row, { onConflict: "worker_id,work_date" }));
+        if (!error && sameDay) tsRecords[id] = row;
+      } else {
+        ({ error } = await db.from("timesheet").delete().eq("worker_id", id).eq("work_date", d));
+        if (!error && sameDay) delete tsRecords[id];
+      }
+      if (error) { alert("❌ محصلش حفظ: " + error.message); return; }
+      pfLoadToday(findWorker(id));
+      renderIfOpen("timesheet", showTimesheet);
+    }
 
     async function showProfile(workerId) {
       const w = findWorker(workerId);
@@ -3693,6 +3744,13 @@
               </div>
             </div>
           </div>
+          ${w.archived ? "" : `<div class="pf-card pf-today">
+            <h4>📌 النهارده والمجموعة</h4>
+            <div class="pf-info">
+              <div><small>⏱️ حضور النهارده</small><b id="pfToday">⏳</b></div>
+              <div><small>👷 القسم والمجموعة</small><b id="pfGroup">${pfGroupHtml(w)}</b></div>
+            </div>
+          </div>`}
           <div class="pf-card">
             <h4>⏱️ الحضور — ${monthName} <button class="no-print" onclick="navTo('ts', ${w.id}, '${ym}')">📅 الكشف الشهري</button></h4>
             <div class="pf-stats" id="pfAtt"><p>⏳ جاري التحميل...</p></div>
@@ -3714,6 +3772,7 @@
       `;
       document.getElementById("profileBox").hidden = false;
       document.getElementById("profile").scrollTop = 0;
+      if (!w.archived) pfLoadToday(w);
       loadProfileMonth(w, ym);
     }
 
@@ -5213,7 +5272,7 @@
           <td class="ts-num">${tsPage * PAGE_SIZE + i + 1}</td>
           <td class="ts-who">
             <b class="ts-name" onclick="openTsMonth(${w.id})" title="الكشف الشهري">${w.name}</b>
-            <small class="ts-meta"><span>🚪 غرفة <bdi>${gmEsc(w.room || "-")}</bdi></span>${w.idNo ? `<span>🪪 <bdi dir="ltr">${gmEsc(w.idNo)}</bdi></span>` : ""}<a href="#" onclick="openTsMonth(${w.id}); return false;">📅 الكشف</a></small>
+            <small class="ts-meta"><span>🚪 غرفة <bdi>${gmEsc(w.room || "-")}</bdi></span>${w.idNo ? `<span>🪪 <bdi dir="ltr">${gmEsc(w.idNo)}</bdi></span>` : ""}<a href="#" onclick="openTsMonth(${w.id}); return false;">📅 الكشف</a><a href="#" onclick="showProfile(${w.id}); return false;">🪪 الملف</a></small>
             ${tsGroupsReady ? `<small class="ts-meta"><a class="tg-link" onclick="openTgMove(${w.id})" title="نقل لمجموعة تانية">🔀 ${tgOf(tsMember[w.id]) ? "مجموعة " + gmEsc(tgOf(tsMember[w.id]).supervisor) : "بدون مجموعة"}</a>${inGroup && tsGroupSel !== "none" && tsMember[w.id] !== tsGroupSel ? `<a class="tg-link" style="color:#16a34a; font-weight:bold" onclick="tgAddHere(${w.id})">➕ ضيفه هنا</a>` : ""}</small>` : ""}
           </td>
           <td class="ts-state" data-label="الحالة"><div class="ts-status">
@@ -8102,8 +8161,8 @@
       document.getElementById("mealDayName").textContent = date
         ? new Date(date + "T12:00:00").toLocaleDateString("ar-EG", { weekday: "long" }) : "";
 
-      const q = document.getElementById("mealSearch").value.trim().toLowerCase();
-      const searched = workers.filter(w => !q || (w.name + " " + (w.idNo || "") + " " + (w.room || "")).toLowerCase().includes(q));
+      const q = searchNorm(document.getElementById("mealSearch").value);
+      const searched = workers.filter(w => workerMatch(w, q));
       const rec = w => mealRecords[w.id] || {};
       const tests = {
         all: () => true,
@@ -8183,13 +8242,13 @@
       const box = document.getElementById("mealRooms");
       const kindLbl = mealKind === "lunch" ? "غداء" : "فطار", icon = mealKind === "lunch" ? "🍛" : "🍳";
       const ppl = mealPeople();
-      const q = document.getElementById("mealSearch").value.trim().toLowerCase();
+      const q = searchNorm(document.getElementById("mealSearch").value);
       const n = ppl.filter(hasMeal).length;
       const allOn = ppl.length && n === ppl.length;
       let h = `<button class="mr-big ${allOn ? "off" : ""}" onclick="mealAllRooms(${allOn ? "false" : "true"})">${allOn ? `↩️ امسح ${kindLbl} الكل` : `✅ سجّل ${kindLbl} للكل (${ppl.length - n} باقي)`}</button>`;
       const chip = w => `<button class="mr-nm ${hasMeal(w) ? "on" : ""}" onclick="mealSet([${w.id}], ${!hasMeal(w)})">${gmEsc(w.name)}${q ? ` <small>· ${gmEsc(w.room || "-")}</small>` : ""}</button>`;
       if (q) {
-        const found = ppl.filter(w => (w.name + " " + (w.idNo || "") + " " + (w.room || "")).toLowerCase().includes(q)).slice(0, 40);
+        const found = ppl.filter(w => workerMatch(w, q)).slice(0, 40);
         h += `<div class="mr-sheet"><h4>🔍 نتايج البحث (${found.length})</h4>${found.length ? `<div class="mr-chips">${found.map(chip).join("")}</div>` : '<p style="margin:0;color:#64748b">مفيش</p>'}</div>`;
       }
       buildingList().concat([...new Set(ppl.map(w => w.building).filter(b => b && !buildingList().includes(b)))]).forEach(b => {
