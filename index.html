@@ -4855,6 +4855,17 @@
     }
     const tgDept = name => tgDeptList().find(d => d.name === name) || { name, icon: "📁", color: "#64748b" };
     const tsIsIn = w => !!(tsRecords[w.id] && tsRecords[w.id].time_in);
+    // البحث: أرقام عربي أو إنجليزي، وبمسافات أو من غير
+    const searchNorm = v => String(v || "").replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[۰-۹]/g, d => "۰۱۲۳۴۵۶۷۸۹".indexOf(d)).toLowerCase().replace(/\s+/g, " ").trim();
+    const workerMatch = (w, q) => !q || searchNorm(w.name + " " + (w.idNo || "") + " " + normIqama(w.idNo) + " " + (w.room || "") + " " + (w.job || "")).includes(q) || (/^\d[\d ]*$/.test(q) && normIqama(w.idNo).includes(q.replace(/ /g, "")));
+    async function tgAddHere(id) {
+      const g = tgOf(tsGroupSel);
+      if (!g) return;
+      const error = await saveTgMembers([id], [], g.id);
+      if (error) { alert("❌ محصلش حفظ: " + error.message); return; }
+      document.getElementById("tsSearch").value = "";
+      showTimesheet();
+    }
     function tgRing(list) {
       const n = list.length, p = list.filter(tsIsIn).length, c = 2 * Math.PI * 24, f = n ? p / n : 0;
       return `<svg class="tg-ring" viewBox="0 0 60 60"><circle cx="30" cy="30" r="24" fill="none" stroke="#e2e8f0" stroke-width="7"/><circle cx="30" cy="30" r="24" fill="none" stroke="#16a34a" stroke-width="7" stroke-linecap="round" stroke-dasharray="${c * f} ${c}" transform="rotate(-90 30 30)"/><text x="30" y="35" text-anchor="middle" font-size="14" font-weight="bold" fill="#1e3a5f">${p}/${n}</text></svg>`;
@@ -5001,10 +5012,10 @@
       document.getElementById("tgPickBox").hidden = false;
     }
     function renderTgPick() {
-      const q = document.getElementById("tgPickSearch").value.trim().toLowerCase();
+      const q = searchNorm(document.getElementById("tgPickSearch").value);
       const gid = tgEditing.id;
       const rank = w => tgPickSel.has(w.id) ? 0 : !tgOf(tsMember[w.id]) ? 1 : 2;
-      const list = workers.filter(w => !q || (w.name + " " + (w.idNo || "") + " " + (w.room || "")).toLowerCase().includes(q))
+      const list = workers.filter(w => workerMatch(w, q))
         .sort((a, b) => rank(a) - rank(b) || (a.room || "").localeCompare(b.room || "", "en", { numeric: true }));
       document.getElementById("tgPickCount").textContent = "✔ متعلّم عليهم: " + tgPickSel.size + (list.length > 300 ? " · بيظهر أول 300، دوّر بالاسم أو الغرفة" : "");
       document.getElementById("tgPickList").innerHTML = list.slice(0, 300).map(w => {
@@ -5131,8 +5142,11 @@
       const inGroup = tsView === "depts" && tsGroupsReady && tsGroupSel !== null;
       const scope = inGroup ? tgWorkers(tsGroupSel) : workers;
       document.getElementById("tsMarkAll").hidden = !showList || inGroup;
-      const q = document.getElementById("tsSearch").value.trim().toLowerCase();
-      const searched = scope.filter(w => !q || (w.name + " " + (w.idNo || "") + " " + (w.room || "")).toLowerCase().includes(q));
+      const q = searchNorm(document.getElementById("tsSearch").value);
+      let searched = scope.filter(w => workerMatch(w, q));
+      // جوه مجموعة ومحدش منها طلع: ندوّر في كل العمال ونقول إنه مش في المجموعة
+      let outside = false;
+      if (inGroup && q && !searched.length) { searched = workers.filter(w => workerMatch(w, q)); outside = searched.length > 0; }
       const isIn = w => !!(tsRecords[w.id] && tsRecords[w.id].time_in);
       const duty = w => !date || onDuty(w, date);
       tsResult = showList ? searched.filter(w => tsFilter === "all" || (tsFilter === "present" ? isIn(w) : duty(w) && !isIn(w))) : [];
@@ -5164,7 +5178,8 @@
         document.getElementById("tsList").innerHTML = "";
         return;
       }
-      if (inGroup) document.getElementById("tsAbsent").innerHTML = "";
+      if (inGroup) document.getElementById("tsAbsent").innerHTML = outside
+        ? `<div class="no-access" style="margin-bottom:10px; padding:12px; text-align:start"><b style="font-size:20px">🔎</b> مفيش حد بالاسم ده في المجموعة دي، فدوّرت في كل العمال. لو عايز تضيفه للمجموعة دوس «➕ ضيفه هنا» جنب اسمه.</div>` : "";
       else renderAbsentBox(date, absent);
 
       if (tsResult.length === 0) {
@@ -5183,7 +5198,7 @@
           <td class="ts-who">
             <b class="ts-name" onclick="openTsMonth(${w.id})" title="الكشف الشهري">${w.name}</b>
             <small class="ts-meta"><span>🚪 غرفة <bdi>${gmEsc(w.room || "-")}</bdi></span>${w.idNo ? `<span>🪪 <bdi dir="ltr">${gmEsc(w.idNo)}</bdi></span>` : ""}<a href="#" onclick="openTsMonth(${w.id}); return false;">📅 الكشف</a></small>
-            ${tsGroupsReady ? `<small class="ts-meta"><a class="tg-link" onclick="openTgMove(${w.id})" title="نقل لمجموعة تانية">🔀 ${tgOf(tsMember[w.id]) ? "مجموعة " + gmEsc(tgOf(tsMember[w.id]).supervisor) : "بدون مجموعة"}</a></small>` : ""}
+            ${tsGroupsReady ? `<small class="ts-meta"><a class="tg-link" onclick="openTgMove(${w.id})" title="نقل لمجموعة تانية">🔀 ${tgOf(tsMember[w.id]) ? "مجموعة " + gmEsc(tgOf(tsMember[w.id]).supervisor) : "بدون مجموعة"}</a>${inGroup && tsGroupSel !== "none" && tsMember[w.id] !== tsGroupSel ? `<a class="tg-link" style="color:#16a34a; font-weight:bold" onclick="tgAddHere(${w.id})">➕ ضيفه هنا</a>` : ""}</small>` : ""}
           </td>
           <td class="ts-state" data-label="الحالة"><div class="ts-status">
             ${here
