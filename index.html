@@ -864,6 +864,15 @@
     .pf-card h4 { margin: 0 0 10px !important; padding: 0 !important; background: none !important; color: #1e3a5f; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
     .pf-card h4 button { font-size: 13px; padding: 6px 12px; }
     .pf-today { border-top: 4px solid #2563eb; }
+    .iq-diff { display: grid; gap: 2px; margin-top: 6px; font-size: 13px; }
+    .iq-diff button, .iq-acts button { font-size: 12px; padding: 5px 9px; }
+    .iq-sum { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+    .iq-sum .stat { padding: 8px 4px; font-size: 12px; }
+    .iq-sum .stat b { font-size: 20px; }
+    .iq-row { display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; align-items: center; background: #f8fafc; border-radius: 10px; padding: 8px 10px; font-size: 13px; }
+    .iq-row .iq-acts { grid-column: 1 / -1; display: flex; gap: 6px; flex-wrap: wrap; }
+    .iq-nums { font-size: 13px; text-align: left; }
+    #iqBox { z-index: 45; }   /* الملف الشامل (50) يفتح فوقه */
     .pf-today b { display: flex !important; align-items: center; gap: 6px; flex-wrap: wrap; }
     .pf-mini { font-size: 12px !important; padding: 4px 10px !important; border-radius: 8px; }
     .pf-sel { font-size: 13px; padding: 4px 6px; border-radius: 8px; max-width: 100%; font-weight: normal; }
@@ -1375,6 +1384,7 @@
     <div class="res-head-btns">
       <button onclick="document.getElementById('impFile').click()" style="background:#7c3aed">📥 استيراد من Excel</button>
       <button onclick="openAdd()" style="background:#16a34a">➕ إضافة ساكن</button>
+      <button onclick="openIqCheck()" style="background:#1e3a5f">🪪 قارن الإقامات بالصور</button>
     </div>
     <input type="file" id="impFile" accept=".xlsx,.xls,.csv" hidden onchange="readImpFile(this)">
   </div>
@@ -3732,6 +3742,7 @@
                 <button type="button" onclick="document.getElementById('pfIqamaCam').click()">📷 صوّر</button>
                 <button type="button" onclick="document.getElementById('pfIqamaFile').click()">🖼️ ${imgUrl ? "غيّر الصورة" : "ارفع صورة"}</button>
               </div>
+              ${imgUrl && w.idNo ? `<button type="button" class="no-print" onclick="pfCompareIqama(${w.id})" style="background:#2563eb; width:100%; margin-top:6px">🔍 قارن الرقم بالصورة</button>` : ""}
               <span id="pfIqamaMsg" style="font-size:13px"></span>
             </div>
             <div class="pf-card">
@@ -3850,7 +3861,158 @@
       w.iqamaImg = path;
       showWorkers();
       showStats();
-      showProfile(w.id);
+      await showProfile(w.id);
+      if (w.idNo) pfCompareIqama(w.id);   // الصورة الجديدة: نقارن الرقم على طول
+    }
+
+    // ===== مقارنة رقم الإقامة المتسجّل بالرقم اللي في الصورة =====
+    let iqOcrWorker = null;
+    async function iqOcr() {
+      if (!window.Tesseract) throw new Error("مكتبة قراية الصور لسه ماتحمّلتش. اتأكد من النت وجرّب تاني");
+      if (!iqOcrWorker) {
+        iqOcrWorker = await Tesseract.createWorker("eng");
+        await iqOcrWorker.setParameters({ tessedit_char_whitelist: "0123456789 " });
+      }
+      return iqOcrWorker;
+    }
+    // بيرجّع: match (مطابق) / diff (الصورة فيها رقم تاني) / unread (مقدرناش نقرا رقم)
+    async function readIqamaFromImage(url, stored) {
+      const ocr = await iqOcr();
+      const { data } = await ocr.recognize(url);
+      const found = [];
+      (data.text || "").split("\n").forEach(line => {
+        const digits = line.replace(/[^0-9]/g, "");
+        (digits.match(/[12]\d{9}/g) || []).forEach(n => { if (!found.includes(n)) found.push(n); });
+      });
+      const want = normIqama(stored);
+      if (found.includes(want)) return { st: "match", found: want };
+      if (!found.length) return { st: "unread", found: "" };
+      // الأقرب للرقم المتسجّل (لو فيه أكتر من رقم في الصورة)
+      const diff = n => [...n].filter((c, i) => c !== want[i]).length;
+      found.sort((a, b) => diff(a) - diff(b));
+      return { st: "diff", found: found[0], diff: diff(found[0]) };
+    }
+    const iqDiffHtml = (stored, found) => [...found].map((c, i) => c === stored[i] ? c : `<b style="color:#c0392b; text-decoration:underline">${c}</b>`).join("");
+    async function pfCompareIqama(id) {
+      const w = findWorker(id), msg = document.getElementById("pfIqamaMsg");
+      if (!w || !w.iqamaImg || !msg) return;
+      msg.innerHTML = "⏳ بقرا الرقم من الصورة... (أول مرة بتاخد شوية)";
+      try {
+        const r = await readIqamaFromImage(await signedUrl("iqama", w.iqamaImg), w.idNo);
+        if (profileId !== id) return;
+        iqSave(w, r);
+        msg.innerHTML = iqResultHtml(w, r);
+      } catch (e) { msg.textContent = "❌ " + e.message; }
+    }
+    function iqResultHtml(w, r) {
+      const stored = normIqama(w.idNo);
+      if (r.st === "match") return `<span class="badge ok">✅ الرقم مطابق للصورة</span>`;
+      if (r.st === "unread") return `<span class="badge warn">😕 مقدرتش أقرا الرقم من الصورة</span> <small>قارنه بعينك، أو صوّر الإقامة تاني أوضح</small>`;
+      return `<div class="iq-diff"><span class="badge bad">⚠️ الرقم مختلف</span>
+        <div>المتسجّل: <bdi dir="ltr">${stored}</bdi></div>
+        <div>في الصورة: <bdi dir="ltr">${iqDiffHtml(stored, r.found)}</bdi></div>
+        ${canOpen("residents") ? `<div class="no-print" style="display:flex; gap:6px; flex-wrap:wrap; margin-top:4px">
+          <button onclick="iqFix(${w.id}, '${r.found}')" style="background:#e08a1e">✏️ خلّي الرقم زي الصورة</button>
+          <button onclick="iqMarkOk(${w.id})" style="background:#64748b">✔ المتسجّل هو الصح</button></div>` : ""}</div>`;
+    }
+    // نتايج الفحص بتتحفظ على الجهاز (عشان الفحص الكبير يكمّل من مكان ما وقف)
+    function iqLoad() { try { return JSON.parse(localStorage.getItem("iqCheck") || "{}"); } catch (e) { return {}; } }
+    function iqSave(w, r) {
+      const all = iqLoad();
+      all[w.id] = { img: w.iqamaImg, idNo: normIqama(w.idNo), st: r.st, found: r.found || "" };
+      try { localStorage.setItem("iqCheck", JSON.stringify(all)); } catch (e) {}
+    }
+    const iqFresh = (w, rec) => rec && rec.img === w.iqamaImg && rec.idNo === normIqama(w.idNo);
+    async function iqFix(id, num) {
+      const w = findWorker(id);
+      const owner = iqamaOwner(num, id);
+      if (owner) { alert(`⛔ الرقم ${num} متسجّل لـ ${owner.name}${owner.archived ? " (في الأرشيف)" : ""}. افتح الاتنين واتأكد مين الصح.`); return; }
+      if (!confirm(`هيتغيّر رقم إقامة ${w.name}\nمن ${normIqama(w.idNo)}\nلـ ${num}\nمتأكد؟`)) return;
+      const { error } = await db.from("workers").update({ id_no: num }).eq("id", id);
+      if (error) { alert(isUniqueErr(error) ? "⛔ الرقم ده متسجّل لساكن تاني" : "❌ محصلش حفظ: " + error.message); return; }
+      w.id_no = num; w.idNo = num;
+      iqSave(w, { st: "match", found: num });
+      showWorkers();
+      if (profileId === id) { const m = document.getElementById("pfIqamaMsg"); if (m) m.innerHTML = '<span class="badge ok">✅ اتصلّح، والرقم دلوقتي زي الصورة</span>'; }
+      renderIqCheck();
+    }
+    function iqMarkOk(id) {
+      const w = findWorker(id);
+      iqSave(w, { st: "match", found: normIqama(w.idNo) });
+      if (profileId === id) { const m = document.getElementById("pfIqamaMsg"); if (m) m.innerHTML = '<span class="badge ok">✔ اتسجّل إن الرقم صح</span>'; }
+      renderIqCheck();
+    }
+
+    // الفحص الكبير: كل الساكنين اللي ليهم صورة
+    let iqRunning = false, iqStop = false, iqTab = "diff";
+    function openIqCheck() {
+      let box = document.getElementById("iqBox");
+      if (!box) {
+        box = document.createElement("div");
+        box.id = "iqBox";
+        box.className = "tg-modal";
+        box.onclick = e => { if (e.target === box) closeIqCheck(); };
+        document.body.appendChild(box);
+      }
+      box.hidden = false;
+      renderIqCheck();
+    }
+    function closeIqCheck() { iqStop = true; const b = document.getElementById("iqBox"); if (b) b.hidden = true; }
+    function iqList() { return workers.filter(w => w.iqamaImg && normIqama(w.idNo)); }
+    function renderIqCheck(progress) {
+      const box = document.getElementById("iqBox");
+      if (!box || box.hidden) return;
+      const all = iqLoad(), list = iqList();
+      const recs = list.map(w => ({ w, r: iqFresh(w, all[w.id]) ? all[w.id] : null }));
+      const n = st => recs.filter(x => x.r && x.r.st === st).length;
+      const left = recs.filter(x => !x.r).length;
+      const noImg = workers.filter(w => !w.iqamaImg).length;
+      const shown = recs.filter(x => x.r && x.r.st === iqTab);
+      const chip = (k, label, c) => `<button class="chip ${iqTab === k ? "on" : ""}" onclick="iqTab='${k}'; renderIqCheck()">${label} (${c})</button>`;
+      box.innerHTML = `<div style="max-width:640px">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px"><h3>🪪 قارن الإقامات بالصور</h3><button onclick="closeIqCheck()" style="background:#eef1f5; color:#1e3a5f">✖</button></div>
+        <small style="color:#64748b; line-height:1.7">البرنامج بيقرا الرقم من صورة كل إقامة ويقارنه بالرقم المتسجّل. بياخد حوالي ثانية أو اتنين لكل صورة، وتقدر توقفه وتكمّل بعدين من مكان ما وقف. ${noImg ? `(${noImg} ساكن مالهمش صورة إقامة، مش هيتفحصوا)` : ""}</small>
+        <div class="iq-sum"><div class="stat green"><b>${n("match")}</b>✅ مطابق</div><div class="stat red"><b>${n("diff")}</b>⚠️ مختلف</div><div class="stat amber"><b>${n("unread")}</b>😕 ماتقريش</div><div class="stat"><b>${left}</b>⏳ لسه</div></div>
+        ${progress ? `<div class="tg-bar" style="height:10px"><i style="width:${Math.round(progress.done / progress.total * 100)}%"></i></div><small>⏳ ${progress.done} من ${progress.total} · ${gmEsc(progress.name)}</small>` : ""}
+        <div style="display:flex; gap:8px; flex-wrap:wrap">
+          ${iqRunning ? `<button onclick="iqStop = true" style="background:#c0392b">⏸️ وقّف</button>`
+            : left ? `<button onclick="runIqCheck()" style="background:#16a34a">▶️ ${left === list.length ? "ابدأ الفحص" : "كمّل الفحص"} (${left})</button>` : `<span class="badge ok">✅ كل الصور اتفحصت</span>`}
+          ${!iqRunning && left < list.length ? `<button onclick="if (confirm('هتمسح نتايج الفحص وتبدأ من الأول؟')) { try { localStorage.removeItem('iqCheck'); } catch (e) {} renderIqCheck(); }" style="background:#64748b">🔄 من الأول</button>` : ""}
+        </div>
+        <div class="ts-chips">${chip("diff", "⚠️ مختلف", n("diff"))}${chip("unread", "😕 ماتقريش", n("unread"))}${chip("match", "✅ مطابق", n("match"))}</div>
+        <div style="display:grid; gap:6px">${shown.slice(0, 200).map(({ w, r }) => `<div class="iq-row">
+          <div><b>${gmEsc(w.name)}</b><br><small>🏠 ${gmEsc(shortB(w.building))} ${gmEsc(w.room || "-")}</small></div>
+          <div class="iq-nums">${r.st === "diff" ? `<div>المتسجّل: <bdi dir="ltr">${normIqama(w.idNo)}</bdi></div><div>الصورة: <bdi dir="ltr">${iqDiffHtml(normIqama(w.idNo), r.found)}</bdi></div>` : `<bdi dir="ltr">${normIqama(w.idNo)}</bdi>`}</div>
+          <div class="iq-acts"><button onclick="showProfile(${w.id})" style="background:#2563eb">👁️ الملف والصورة</button>
+            ${r.st === "diff" && canOpen("residents") ? `<button onclick="iqFix(${w.id}, '${r.found}')" style="background:#e08a1e">✏️ زي الصورة</button><button onclick="iqMarkOk(${w.id})" style="background:#64748b">✔ المتسجّل صح</button>` : ""}
+            ${r.st === "unread" ? `<button onclick="iqMarkOk(${w.id})" style="background:#64748b">✔ بصّيت وهو صح</button>` : ""}</div>
+        </div>`).join("") || '<p style="color:#64748b; margin:0">مفيش هنا حاجة</p>'}</div>
+      </div>`;
+    }
+    async function runIqCheck() {
+      if (iqRunning) return;
+      iqRunning = true; iqStop = false;
+      const all = iqLoad();
+      const todo = iqList().filter(w => !iqFresh(w, all[w.id]));
+      let done = 0;
+      renderIqCheck({ done, total: todo.length, name: "بجهّز قراية الصور..." });
+      try {
+        for (let i = 0; i < todo.length && !iqStop; i += 20) {
+          const chunk = todo.slice(i, i + 20);
+          const { data } = await db.storage.from("iqama").createSignedUrls(chunk.map(w => w.iqamaImg), 3600);
+          for (const w of chunk) {
+            if (iqStop) break;
+            const u = (data || []).find(x => x.path === w.iqamaImg);
+            let r = { st: "unread", found: "" };
+            if (u && u.signedUrl) { try { r = await readIqamaFromImage(u.signedUrl, w.idNo); } catch (e) { console.error(e); } }
+            iqSave(w, r);
+            done++;
+            renderIqCheck({ done, total: todo.length, name: w.name });
+          }
+        }
+      } catch (e) { alert("❌ " + e.message); }
+      iqRunning = false;
+      renderIqCheck();
     }
 
     // ===== الملف الشامل للمعدة والسيارة (في نفس نافذة ملف الساكن) =====
