@@ -2324,7 +2324,12 @@
     // نجيب العمال من Supabase
     // ===== منع تكرار رقم الإقامة =====
     // بنوحّد الرقم: أرقام عربي ← إنجليزي، ومن غير مسافات
-    const normIqama = v => String(v || "").replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[۰-۹]/g, d => "۰۱۲۳۴۵۶۷۸۹".indexOf(d)).replace(/\s+/g, "");
+    // علامات مش باينة بتيجي مع النسخ من Excel وواتساب (اتجاه الكتابة وغيرها)
+    const INVISIBLE = /[\u00AD\u061C\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/g;
+    const normIqama = v => String(v || "").replace(INVISIBLE, "").replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[۰-۹]/g, d => "۰۱۲۳۴۵۶۷۸۹".indexOf(d)).replace(/\s+/g, "");
+    // البحث: أرقام عربي أو إنجليزي، وبمسافات أو من غير، ومن غير العلامات المخفية
+    const searchNorm = v => String(v || "").replace(INVISIBLE, "").replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[۰-۹]/g, d => "۰۱۲۳۴۵۶۷۸۹".indexOf(d)).toLowerCase().replace(/\s+/g, " ").trim();
+    const workerMatch = (w, q) => !q || searchNorm(w.name + " " + normIqama(w.idNo) + " " + (w.room || "") + " " + (w.job || "")).includes(q) || (/^\d[\d ]*$/.test(q) && normIqama(w.idNo).includes(q.replace(/ /g, "")));
     // ساكن تاني (نشط أو في الأرشيف) عنده نفس الرقم
     function iqamaOwner(idNo, exceptId) {
       const n = normIqama(idNo);
@@ -2578,7 +2583,7 @@
     }
        function showWorkers() {
       const list = document.getElementById("workersList");
-      const q = document.getElementById("search").value.trim().toLowerCase();
+      const q = searchNorm(document.getElementById("search").value);
       const b = document.getElementById("filterBuilding").value;
 
       // كروت الأرقام (بتتداس عشان تفلتر)
@@ -2616,9 +2621,7 @@
         if (specialFilter === "noimg" && w.iqamaImg) return false;
         if (specialFilter === "iqama" && !iqamaAlert(w)) return false;
         if (specialFilter === "dup" && !dupSet.has(w.id)) return false;
-        if (!q) return true;
-        const text = (w.name + " " + (w.idNo || "") + " " + (w.room || "")).toLowerCase();
-        return text.includes(q);
+        return workerMatch(w, q);
       });
       if (wPage * PAGE_SIZE >= result.length) wPage = 0;
            lastResult = result;
@@ -4855,9 +4858,6 @@
     }
     const tgDept = name => tgDeptList().find(d => d.name === name) || { name, icon: "📁", color: "#64748b" };
     const tsIsIn = w => !!(tsRecords[w.id] && tsRecords[w.id].time_in);
-    // البحث: أرقام عربي أو إنجليزي، وبمسافات أو من غير
-    const searchNorm = v => String(v || "").replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[۰-۹]/g, d => "۰۱۲۳۴۵۶۷۸۹".indexOf(d)).toLowerCase().replace(/\s+/g, " ").trim();
-    const workerMatch = (w, q) => !q || searchNorm(w.name + " " + (w.idNo || "") + " " + normIqama(w.idNo) + " " + (w.room || "") + " " + (w.job || "")).includes(q) || (/^\d[\d ]*$/.test(q) && normIqama(w.idNo).includes(q.replace(/ /g, "")));
     async function tgAddHere(id) {
       const g = tgOf(tsGroupSel);
       if (!g) return;
@@ -5147,6 +5147,8 @@
       // جوه مجموعة ومحدش منها طلع: ندوّر في كل العمال ونقول إنه مش في المجموعة
       let outside = false;
       if (inGroup && q && !searched.length) { searched = workers.filter(w => workerMatch(w, q)); outside = searched.length > 0; }
+      // محدش طلع خالص: يمكن في الأرشيف (ساب السكن)
+      const archHit = q && !searched.length ? archivedWorkers.filter(w => workerMatch(w, q)).slice(0, 5) : [];
       const isIn = w => !!(tsRecords[w.id] && tsRecords[w.id].time_in);
       const duty = w => !date || onDuty(w, date);
       tsResult = showList ? searched.filter(w => tsFilter === "all" || (tsFilter === "present" ? isIn(w) : duty(w) && !isIn(w))) : [];
@@ -5178,7 +5180,8 @@
         document.getElementById("tsList").innerHTML = "";
         return;
       }
-      if (inGroup) document.getElementById("tsAbsent").innerHTML = outside
+      if (archHit.length) document.getElementById("tsAbsent").innerHTML = `<div class="no-access" style="margin-bottom:10px; padding:12px; text-align:start"><b style="font-size:20px">🗂️</b> ${archHit.map(w => `<b>${gmEsc(w.name)}</b>`).join("، ")} في <b>الأرشيف</b> (متسجّل إنه ساب السكن${archHit[0].archived_at ? " يوم " + archHit[0].archived_at : ""})، عشان كده مش ظاهر في التايم شيت. لو رجع، رجّعه من صفحة الأرشيف.</div>`;
+      else if (inGroup) document.getElementById("tsAbsent").innerHTML = outside
         ? `<div class="no-access" style="margin-bottom:10px; padding:12px; text-align:start"><b style="font-size:20px">🔎</b> مفيش حد بالاسم ده في المجموعة دي، فدوّرت في كل العمال. لو عايز تضيفه للمجموعة دوس «➕ ضيفه هنا» جنب اسمه.</div>` : "";
       else renderAbsentBox(date, absent);
 
