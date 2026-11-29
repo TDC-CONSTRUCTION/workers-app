@@ -2340,7 +2340,13 @@
     const normIqama = v => String(v || "").replace(INVISIBLE, "").replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[۰-۹]/g, d => "۰۱۲۳۴۵۶۷۸۹".indexOf(d)).replace(/\s+/g, "");
     // البحث: أرقام عربي أو إنجليزي، وبمسافات أو من غير، ومن غير العلامات المخفية
     const searchNorm = v => String(v || "").replace(INVISIBLE, "").replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[۰-۹]/g, d => "۰۱۲۳۴۵۶۷۸۹".indexOf(d)).toLowerCase().replace(/\s+/g, " ").trim();
-    const workerMatch = (w, q) => !q || searchNorm(w.name + " " + normIqama(w.idNo) + " " + (w.room || "") + " " + (w.job || "")).includes(q) || (/^\d[\d ]*$/.test(q) && normIqama(w.idNo).includes(q.replace(/ /g, "")));
+    // كل كلمة من اللي اتكتبوا لازم تبقى موجودة، بأي ترتيب (ahmed atef = atef ahmed)
+    const workerMatch = (w, q) => {
+      if (!q) return true;
+      const text = searchNorm(w.name + " " + normIqama(w.idNo) + " " + (w.room || "") + " " + (w.job || "") + " " + (w.country || ""));
+      if (/^\d[\d ]*$/.test(q) && normIqama(w.idNo).includes(q.replace(/ /g, ""))) return true;
+      return q.split(" ").every(part => text.includes(part));
+    };
     // ساكن تاني (نشط أو في الأرشيف) عنده نفس الرقم
     function iqamaOwner(idNo, exceptId) {
       const n = normIqama(idNo);
