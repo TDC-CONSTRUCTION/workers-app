@@ -1531,6 +1531,7 @@
       <input id="eqSearch" placeholder="🔍 ابحث بالمعدة أو السائق أو أي رقم" oninput="showEquipment()">
       <b id="eqCount"></b>
       <button onclick="exportEquipment()" style="background:#16a34a">📊 تصدير Excel</button>
+      <button onclick="openDrvLink()" style="background:#eef1f5; color:#1e3a5f">🔗 ربط السواقين</button>
     </div>
     <div id="eqList"></div>
     </div>
@@ -1633,6 +1634,7 @@
       <input id="carSearch" placeholder="🔍 ابحث باللوحة أو النوع أو السواق" oninput="showCars()">
       <b id="carCount"></b>
       <button onclick="exportCars()" style="background:#16a34a">📊 تصدير Excel</button>
+      <button onclick="openDrvLink()" style="background:#eef1f5; color:#1e3a5f">🔗 ربط السواقين</button>
     </div>
     <div id="carsList"></div>
 
@@ -4017,7 +4019,7 @@
       if (row) row.outerHTML = `<div class="dl-row dl-done">✅ اتربط بـ <b>${gmEsc(w.name)}</b> · غرفة ${gmEsc(w.room || "-")}</div>`;
       if (msg) msg.textContent = "";
     }
-    const drvBadge = (name, iq) => name && !driverWorker(name, iq) ? ' <span class="badge warn" title="السواق ده مش متسجّل كساكن، أو اسمه مكتوب بشكل مختلف">⚠️ مش متسجّل كساكن</span>' : "";
+    const drvBadge = () => "";   // صاحب المشروع طلب يشيل علامة «مش متسجّل كساكن»
     function driverHtml(name, iqamaNo) {
       if (!name) return "";
       const w = driverWorker(name, iqamaNo);
@@ -4921,8 +4923,6 @@
         card("reg", regBad ? "red" : "green", regBad, "📄 استمارة منتهية أو قربت") +
         card("ins", insBad ? "amber" : "green", insBad, "🛡️ تأمين منتهي أو قرب") +
         card("ok", "green", allOk, "✅ ورقها سليم");
-      const carNoDrv = cars.filter(c => c.driver && !driverWorker(c.driver, c.driver_iqama)).length;
-      if (carNoDrv && canOpen("cars")) document.getElementById("carStats").innerHTML += `<div class="stat click amber" onclick="openDrvLink()"><b>${carNoDrv}</b>👤 سواق مش مربوط · 🔗 اربطه</div>`;
 
       const q = (document.getElementById("carSearch").value || "").trim().toLowerCase();
       const tests = {
@@ -6388,10 +6388,7 @@
       if (eqFilter === "dup" && !dupN) eqFilter = "all";
       if (dupN) document.getElementById("eqStats").innerHTML += card("dup", "red", dupN, "🪪 رخصة متكررة");
       const noDrv = e => e.driver && !driverWorker(e.driver, e.iqama_no);
-      const noDrvN = base.filter(noDrv).length;
-      if (eqFilter === "nodrv" && !noDrvN) eqFilter = "all";
-      if (noDrvN) document.getElementById("eqStats").innerHTML += card("nodrv", "amber", noDrvN, "👤 سواق مش متسجّل كساكن");
-      if (noDrvN && eqFilter === "nodrv" && canOpen("moves")) document.getElementById("eqStats").innerHTML += `<div class="stat click" onclick="openDrvLink()" style="border-top:4px solid #16a34a"><b style="color:#16a34a">🔗</b>اربطهم بالساكنين</div>`;
+      if (eqFilter === "nodrv") eqFilter = "all";
 
       // شرايح الأنواع (اللي موجود منها بس)
       const kindCount = {};
