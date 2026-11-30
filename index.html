@@ -867,6 +867,7 @@
     .drv-hint { display: block; font-size: 12px; line-height: 1.6; margin-top: -4px; }
     .dl-row { background: #f8fafc; border-radius: 10px; padding: 10px; display: grid; gap: 6px; font-size: 13px; }
     .dl-sug { display: flex; gap: 6px; flex-wrap: wrap; }
+    .dl-done { background: #f0fdf4; color: #166534; }
     .dl-sug button { background: #eff6ff; color: #1e3a5f; border: 1px solid #bfdbfe; font-size: 12px; padding: 5px 9px; }
     .dl-pick { display: flex; gap: 6px; }
     .dl-pick input { flex: 1; min-width: 0; }
@@ -3927,15 +3928,24 @@
         .concat(cars.filter(c => c.driver && !driverWorker(c.driver, c.driver_iqama)).map(c => ({ type: "car", id: c.id, title: "🚗 " + (c.car_type || "سيارة") + " · " + c.plate, driver: c.driver })));
     }
     // أقرب الساكنين للاسم المكتوب (كلمة كلمة، حتى لو ناقصة أو مكتوبة بشكل قريب)
+    const nameSkel = v => searchNorm(v).replace(/[aeiouy]/g, "").replace(/(.)\1+/g, "$1");
+    // أسماء الساكنين متحسوبة مرة واحدة (مش مع كل سطر)
+    let sugCache = null;
+    function sugIndex() {
+      if (!sugCache || sugCache.src !== workers || sugCache.n !== workers.length)
+        sugCache = { src: workers, n: workers.length, list: workers.map(w => ({ w, nm: searchNorm(w.name), sk: nameSkel(w.name) })) };
+      return sugCache.list;
+    }
     function driverSuggest(text) {
-      const skel = v => searchNorm(v).replace(/[aeiouy]/g, "").replace(/(.)\1+/g, "$1");
-      const parts = searchNorm(text).split(" ").filter(x => x.length >= 3);
-      if (!parts.length) return [];
-      return workers.map(w => {
-        const nm = searchNorm(w.name), sk = skel(w.name);
-        const score = parts.reduce((t, p) => t + (nm.includes(p) ? 2 : sk.includes(skel(p)) && skel(p).length >= 3 ? 1 : 0), 0);
-        return { w, score };
-      }).filter(x => x.score > 0).sort((a, b) => b.score - a.score).slice(0, 3).map(x => x.w);
+      const parts = searchNorm(text).split(" ").filter(x => x.length >= 3).map(p => ({ p, sk: nameSkel(p) }));
+      if (!parts.length || !/[a-z]/.test(text.toLowerCase())) return [];   // الاسم بالعربي: مفيش اقتراحات، دوّر بالغرفة أو الإقامة
+      const out = [];
+      for (const x of sugIndex()) {
+        let score = 0;
+        for (const { p, sk } of parts) score += x.nm.includes(p) ? 2 : sk.length >= 3 && x.sk.includes(sk) ? 1 : 0;
+        if (score) out.push({ w: x.w, score });
+      }
+      return out.sort((a, b) => b.score - a.score).slice(0, 3).map(x => x.w);
     }
     function openDrvLink() {
       let box = document.getElementById("dlBox");
@@ -3956,7 +3966,7 @@
       box.innerHTML = `<div>
         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px"><h3>🔗 ربط السواقين بالساكنين</h3><button onclick="document.getElementById('dlBox').hidden = true" style="background:#eef1f5; color:#1e3a5f">✖</button></div>
         <small style="color:#64748b; line-height:1.7">دي المعدات والعربيات اللي اسم سواقها مش لاقيه في الساكنين. دوس على الاسم الصح من الاقتراحات، أو دوّر بالاسم أو رقم الإقامة أو رقم الغرفة واختار من القايمة ودوس «🔗 اربط». الاسم هيتكتب زي ما هو متسجّل في السكن.</small>
-        ${list.length ? list.map(x => { const sug = driverSuggest(x.driver); return `<div class="dl-row">
+        ${list.length ? list.map(x => { const sug = driverSuggest(x.driver); return `<div class="dl-row" id="dlr_${x.type}_${x.id}">
           <div><b>${gmEsc(x.title)}</b><br><small>مكتوب: 👤 ${gmEsc(x.driver)}</small></div>
           ${sug.length ? `<div class="dl-sug">${sug.map(w => `<button onclick="linkDriver('${x.type}', ${x.id}, ${w.id})">👤 ${gmEsc(w.name)} <small>· غرفة ${gmEsc(w.room || "-")}</small></button>`).join("")}</div>` : ""}
           <div class="dl-pick"><input id="dl_${x.type}_${x.id}" list="driverOptions" placeholder="🔍 اسم أو إقامة أو غرفة"><button onclick="linkDriverInput('${x.type}', ${x.id})" style="background:#16a34a">🔗 اربط</button></div>
@@ -3986,7 +3996,9 @@
         Object.assign(cars.find(c => c.id === id), { driver: w.name, driver_iqama: iq });
         showCars();
       }
-      renderDrvLink();
+      const row = document.getElementById(`dlr_${type}_${id}`);
+      if (row) row.outerHTML = `<div class="dl-row dl-done">✅ اتربط بـ <b>${gmEsc(w.name)}</b> · غرفة ${gmEsc(w.room || "-")}</div>`;
+      if (msg) msg.textContent = "";
     }
     const drvBadge = (name, iq) => name && !driverWorker(name, iq) ? ' <span class="badge warn" title="السواق ده مش متسجّل كساكن، أو اسمه مكتوب بشكل مختلف">⚠️ مش متسجّل كساكن</span>' : "";
     function driverHtml(name, iqamaNo) {
