@@ -865,6 +865,12 @@
     .pf-card h4 button { font-size: 13px; padding: 6px 12px; }
     .pf-today { border-top: 4px solid #2563eb; }
     .drv-hint { display: block; font-size: 12px; line-height: 1.6; margin-top: -4px; }
+    .dl-row { background: #f8fafc; border-radius: 10px; padding: 10px; display: grid; gap: 6px; font-size: 13px; }
+    .dl-sug { display: flex; gap: 6px; flex-wrap: wrap; }
+    .dl-sug button { background: #eff6ff; color: #1e3a5f; border: 1px solid #bfdbfe; font-size: 12px; padding: 5px 9px; }
+    .dl-pick { display: flex; gap: 6px; }
+    .dl-pick input { flex: 1; min-width: 0; }
+    .dl-pick button { font-size: 12px; padding: 5px 10px; white-space: nowrap; }
     .drv-hint:empty { display: none; }
     .drv-hint.ok { color: #166534; }
     .drv-hint.warn { color: #92400e; background: #fff7ed; border-radius: 8px; padding: 4px 8px; }
@@ -3881,15 +3887,17 @@
     const carsHaveDriverIq = () => !cars.length || "driver_iqama" in cars[0];
     // خانة السواق في فورم المعدة والسيارة: بتختار ساكن من القايمة (بالاسم أو الإقامة)
     function fillDriverOptions() {
-      document.getElementById("driverOptions").innerHTML = workers.map(w => `<option value="${gmEsc(w.name)}${normIqama(w.idNo) ? " — " + normIqama(w.idNo) : ""}">`).join("");
+      document.getElementById("driverOptions").innerHTML = workers.filter(w => normIqama(w.idNo)).map(w => `<option value="${gmEsc(w.name)} — ${normIqama(w.idNo)} — غرفة ${gmEsc(w.room || "-")}">`).join("");
     }
+    // قيمة اتختارت من القايمة: "الاسم — الإقامة — غرفة ..."
+    const drvPicked = v => { const m = String(v || "").match(/^(.*?)\s+—\s+(\d{6,})(\s+—.*)?$/); return m ? { name: m[1].trim(), iq: m[2] } : null; };
     const DRV = { eq: { input: "eq_driver", iq: "eq_iqama_no", hint: "eq_driver_hint" }, car: { input: "c_driver", iq: "c_driver_iq", hint: "c_driver_hint" } };
     function pickDriver(kind) {
       const f = DRV[kind], input = document.getElementById(f.input), iqEl = document.getElementById(f.iq);
-      const m = input.value.match(/^(.*?)\s+—\s+(\d{6,})$/);
+      const m = drvPicked(input.value);
       if (m) {
-        const w = driverWorker("", m[2]);
-        input.value = w ? w.name : m[1].trim();
+        const w = driverWorker("", m.iq);
+        input.value = w ? w.name : m.name;
         if (iqEl && w) iqEl.value = normIqama(w.idNo);
       } else {
         const w = driverWorker(input.value, "");
@@ -3901,7 +3909,7 @@
       const f = DRV[kind], input = document.getElementById(f.input), iqEl = document.getElementById(f.iq), hint = document.getElementById(f.hint);
       if (!hint || !input) return;
       const name = input.value.trim();
-      if (!name || /\s+—\s+\d{6,}$/.test(name)) { hint.className = "drv-hint"; hint.innerHTML = ""; return; }
+      if (!name || drvPicked(name)) { hint.className = "drv-hint"; hint.innerHTML = ""; return; }
       const wName = driverWorker(name, ""), wIq = iqEl && normIqama(iqEl.value) ? driverWorker("", iqEl.value) : null;
       const w = wIq || wName;
       // الاسم المكتوب مش هو صاحب رقم الإقامة
@@ -3912,6 +3920,73 @@
         : w
         ? `✅ مربوط بالساكن: <b>${gmEsc(w.name)}</b> · 🪪 <bdi dir="ltr">${gmEsc(normIqama(w.idNo))}</bdi>${w.archived ? " · 🗂️ في الأرشيف" : " · 🏠 " + gmEsc(shortB(w.building)) + " " + gmEsc(w.room || "")}`
         : "⚠️ مش لاقي ساكن بالاسم ده. اكتب جزء من الاسم أو رقم الإقامة، واختاره من القايمة اللي بتنزل.";
+    }
+    // ===== ربط السواقين اللي مش مربوطين (معدات وسيارات) =====
+    function unlinkedDrivers() {
+      return equipment.filter(e => e.driver && !driverWorker(e.driver, e.iqama_no)).map(e => ({ type: "eq", id: e.id, title: "🏗️ " + e.name, driver: e.driver }))
+        .concat(cars.filter(c => c.driver && !driverWorker(c.driver, c.driver_iqama)).map(c => ({ type: "car", id: c.id, title: "🚗 " + (c.car_type || "سيارة") + " · " + c.plate, driver: c.driver })));
+    }
+    // أقرب الساكنين للاسم المكتوب (كلمة كلمة، حتى لو ناقصة أو مكتوبة بشكل قريب)
+    function driverSuggest(text) {
+      const skel = v => searchNorm(v).replace(/[aeiouy]/g, "").replace(/(.)\1+/g, "$1");
+      const parts = searchNorm(text).split(" ").filter(x => x.length >= 3);
+      if (!parts.length) return [];
+      return workers.map(w => {
+        const nm = searchNorm(w.name), sk = skel(w.name);
+        const score = parts.reduce((t, p) => t + (nm.includes(p) ? 2 : sk.includes(skel(p)) && skel(p).length >= 3 ? 1 : 0), 0);
+        return { w, score };
+      }).filter(x => x.score > 0).sort((a, b) => b.score - a.score).slice(0, 3).map(x => x.w);
+    }
+    function openDrvLink() {
+      let box = document.getElementById("dlBox");
+      if (!box) {
+        box = document.createElement("div");
+        box.id = "dlBox"; box.className = "tg-modal";
+        box.onclick = e => { if (e.target === box) box.hidden = true; };
+        document.body.appendChild(box);
+      }
+      fillDriverOptions();
+      box.hidden = false;
+      renderDrvLink();
+    }
+    function renderDrvLink() {
+      const box = document.getElementById("dlBox");
+      if (!box || box.hidden) return;
+      const list = unlinkedDrivers();
+      box.innerHTML = `<div>
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px"><h3>🔗 ربط السواقين بالساكنين</h3><button onclick="document.getElementById('dlBox').hidden = true" style="background:#eef1f5; color:#1e3a5f">✖</button></div>
+        <small style="color:#64748b; line-height:1.7">دي المعدات والعربيات اللي اسم سواقها مش لاقيه في الساكنين. دوس على الاسم الصح من الاقتراحات، أو دوّر بالاسم أو رقم الإقامة أو رقم الغرفة واختار من القايمة ودوس «🔗 اربط». الاسم هيتكتب زي ما هو متسجّل في السكن.</small>
+        ${list.length ? list.map(x => { const sug = driverSuggest(x.driver); return `<div class="dl-row">
+          <div><b>${gmEsc(x.title)}</b><br><small>مكتوب: 👤 ${gmEsc(x.driver)}</small></div>
+          ${sug.length ? `<div class="dl-sug">${sug.map(w => `<button onclick="linkDriver('${x.type}', ${x.id}, ${w.id})">👤 ${gmEsc(w.name)} <small>· غرفة ${gmEsc(w.room || "-")}</small></button>`).join("")}</div>` : ""}
+          <div class="dl-pick"><input id="dl_${x.type}_${x.id}" list="driverOptions" placeholder="🔍 اسم أو إقامة أو غرفة"><button onclick="linkDriverInput('${x.type}', ${x.id})" style="background:#16a34a">🔗 اربط</button></div>
+        </div>`; }).join("") : '<div class="tg-empty"><b>✅</b>كل السواقين مربوطين بالساكنين.</div>'}
+        <span id="dlMsg" style="font-size:13px"></span>
+      </div>`;
+    }
+    function linkDriverInput(type, id) {
+      const v = document.getElementById(`dl_${type}_${id}`).value;
+      const m = drvPicked(v);
+      const w = m ? driverWorker("", m.iq) : driverWorker(v, "");
+      if (!w) { alert("⚠️ اختار السواق من القايمة اللي بتنزل وانت بتكتب"); return; }
+      linkDriver(type, id, w.id);
+    }
+    async function linkDriver(type, id, workerId) {
+      const w = findWorker(workerId), iq = normIqama(w.idNo), msg = document.getElementById("dlMsg");
+      if (msg) msg.textContent = "⏳ جاري الربط...";
+      if (type === "eq") {
+        const { error } = await db.from("equipment").update({ driver: w.name, iqama_no: iq }).eq("id", id);
+        if (error) { if (msg) msg.textContent = "❌ " + error.message; return; }
+        Object.assign(equipment.find(e => e.id === id), { driver: w.name, iqama_no: iq });
+        showEquipment();
+      } else {
+        if (!carsHaveDriverIq()) { alert("⚠️ شغّل سطر الـ SQL بتاع رقم إقامة السواق في السيارات الأول (driver_iqama)، وبعدين اعمل refresh"); if (msg) msg.textContent = ""; return; }
+        const { error } = await db.from("cars").update({ driver: w.name, driver_iqama: iq }).eq("id", id);
+        if (error) { if (msg) msg.textContent = "❌ " + error.message; return; }
+        Object.assign(cars.find(c => c.id === id), { driver: w.name, driver_iqama: iq });
+        showCars();
+      }
+      renderDrvLink();
     }
     const drvBadge = (name, iq) => name && !driverWorker(name, iq) ? ' <span class="badge warn" title="السواق ده مش متسجّل كساكن، أو اسمه مكتوب بشكل مختلف">⚠️ مش متسجّل كساكن</span>' : "";
     function driverHtml(name, iqamaNo) {
@@ -4817,6 +4892,8 @@
         card("reg", regBad ? "red" : "green", regBad, "📄 استمارة منتهية أو قربت") +
         card("ins", insBad ? "amber" : "green", insBad, "🛡️ تأمين منتهي أو قرب") +
         card("ok", "green", allOk, "✅ ورقها سليم");
+      const carNoDrv = cars.filter(c => c.driver && !driverWorker(c.driver, c.driver_iqama)).length;
+      if (carNoDrv && canOpen("cars")) document.getElementById("carStats").innerHTML += `<div class="stat click amber" onclick="openDrvLink()"><b>${carNoDrv}</b>👤 سواق مش مربوط · 🔗 اربطه</div>`;
 
       const q = (document.getElementById("carSearch").value || "").trim().toLowerCase();
       const tests = {
@@ -6285,6 +6362,7 @@
       const noDrvN = base.filter(noDrv).length;
       if (eqFilter === "nodrv" && !noDrvN) eqFilter = "all";
       if (noDrvN) document.getElementById("eqStats").innerHTML += card("nodrv", "amber", noDrvN, "👤 سواق مش متسجّل كساكن");
+      if (noDrvN && eqFilter === "nodrv" && canOpen("moves")) document.getElementById("eqStats").innerHTML += `<div class="stat click" onclick="openDrvLink()" style="border-top:4px solid #16a34a"><b style="color:#16a34a">🔗</b>اربطهم بالساكنين</div>`;
 
       // شرايح الأنواع (اللي موجود منها بس)
       const kindCount = {};
