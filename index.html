@@ -1185,6 +1185,7 @@
     .stat { background: white; padding: 15px; border-radius: 12px; text-align: center; }
     /* وقت التحميل: بدل الأصفار (كانت بتخوّف إن البيانات راحت) */
     #loadingBar { display: none; }
+    .loading-data #loadingBar.err { background: #c0392b; white-space: normal; border-radius: 14px; width: min(560px, calc(100vw - 32px)); line-height: 1.8; padding: 10px 14px; }
     #loadingBar button { margin-inline-start: 8px; background: #e08a1e; color: white; border: 0; border-radius: 999px; padding: 4px 10px; font-weight: bold; font-size: 13px; cursor: pointer; }
     #netDiag { position: fixed; inset: 0; z-index: 4000; background: rgba(15,23,42,.55); display: flex; align-items: flex-start; justify-content: center; padding: 16px; box-sizing: border-box; overflow-y: auto; }
     #netDiag[hidden] { display: none; }
@@ -2216,7 +2217,17 @@
         const rec = { label, start: performance.now(), end: null, kb: null, status: null };
         NET.push(rec);
         if (NET.length > 400) NET.shift();
-        return _fetch(input, init).then(res => {
+        // النت قطع لحظة: نعيد القراية لوحدنا 3 مرات (بعد 1 و2 و4 ثواني). الحفظ مش بيتعاد عشان مايتكررش
+        const canRetry = method === "GET" || method === "HEAD";
+        const attempt = n => _fetch(input, init).catch(err => {
+          if (canRetry && n < 3 && !(init && init.signal && init.signal.aborted)) {
+            rec.retries = n + 1;
+            rec.label = label + " · اتعاد " + (n + 1);
+            return new Promise(r => setTimeout(r, 1000 * 2 ** n)).then(() => attempt(n + 1));
+          }
+          throw err;
+        });
+        return attempt(0).then(res => {
           rec.status = res.status;
           if (rest && method === "GET") res.clone().arrayBuffer().then(b => { rec.kb = b.byteLength / 1024; rec.end = performance.now(); }, () => { rec.end = performance.now(); });
           else rec.end = performance.now();
@@ -2225,6 +2236,7 @@
       };
     })();
     let netTimer = null;
+    const isNetErr = e => /failed to fetch|networkerror|load failed|network request failed/i.test((e && e.message) || "");
     function showNetDiag() {
       let box = document.getElementById("netDiag");
       if (!box) {
@@ -2505,8 +2517,13 @@
       // fetchAll: أكتر من 1000 ساكن (Supabase بيرجّع 1000 بس في المرة)
       const { data, error } = await fetchAll(() => db.from("workers").select("*").order("building").order("room").order("bed_no").order("id"));
       if (error) {
-        document.getElementById("app").classList.remove("loading-data");
-        alert("❌ مشكلة في تحميل العمال: " + error.message);
+        // من غير رسالة مزعجة: الشريط اللي فوق بيقول المشكلة وفيه «جرّب تاني»
+        const bar = document.getElementById("loadingBar");
+        bar.classList.add("err");
+        bar.innerHTML = (isNetErr(error) ? "📡 مش قادر يتصل بقاعدة البيانات. اتأكد إن النت شغال" : "❌ مشكلة في تحميل الساكنين: " + gmEsc(error.message)) +
+          ` <button onclick="location.reload()">🔄 جرّب تاني</button> <button onclick="showNetDiag()">🩺</button>`;
+        const list = document.getElementById("workersList");
+        if (list) list.innerHTML = `<div><p>📡 الساكنين ماتحمّلوش. ${isNetErr(error) ? "النت مقطوع أو ضعيف، أو شبكة الشغل مانعة الموقع." : ""} دوس «🔄 جرّب تاني» فوق.</p></div>`;
         return;
       }
       const all = data.map(w => ({ ...w, idNo: w.id_no, iqamaImg: w.iqama_img }));
