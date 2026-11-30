@@ -43,6 +43,7 @@
 
 **حاجات عامة:**
 - **الملف الشامل للعامل** (`showProfile`): صورة الإقامة (رفع/تغيير)، البيانات، حضور ووجبات الشهر، المعدات والسيارات اللي بيسوقها، طباعة. وفيه كمان كارت **«📌 النهارده والمجموعة»** (`pfLoadToday`, `pfSetToday`, `pfGroupHtml`, `pfMoveGroup`): حضور النهارده بزرار «سجّل حضور» أو «شيل الحضور» (لو معاه صلاحية التايم شيت)، والقسم والمجموعة وقايمة ينقله منها. صاحب المشروع اختار «الشكل القديم بس مربوط» بدل البحث الموحّد الجديد. وبيتفتح من «🪪 الملف» في التايم شيت كمان.
+- **ربط السواقين بالساكنين** (`drvIndex`, `driverWorker`, `fillDriverOptions`, `pickDriver`, `drvHint`, `drvBadge`): الربط برقم الإقامة الأول وبعده الاسم (`searchNorm`). المعدة بتستخدم `iqama_no`، والسيارة `driver_iqama` (عمود جديد، `carsHaveDriverIq`). خانة السواق في الفورمين ليها قايمة `#driverOptions` فيها «الاسم — الإقامة» لكل ساكن، ولما تختار، الاسم ورقم الإقامة بيتملوا. وتحتها تنبيه: ✅ مربوط، أو ⚠️ مش لاقي، أو ⚠️ الإقامة لشخص والاسم لشخص تاني. في المعدات فيه مربع «👤 سواق مش متسجّل كساكن» (فلتر `nodrv`)، وفي السيارات والمعدات علامة جنب السواق. الملف الشامل بيلاقي المعدات والسيارات عن طريق `driverWorker`. صاحب المشروع قال «فكك من مقارنة الإقامة بالصورة»، فاتعملها revert.
 - **البحث في كل الصفحات** (الساكنين، والتايم شيت، والوجبات بالقايمة والوحدات، والأرشيف) بقى بيستخدم `searchNorm` و`workerMatch`، يعني أرقام عربي أو إنجليزي، ومن غير العلامات المخفية.
 - **الملف الشامل للمعدة** (`showEqProfile`) **وللسيارة** (`showCarProfile`): في نفس نافذة ملف الساكن (`#profileBox`). البيانات، الصورة أو رسمة النوع، كل مستند بحالته وأيامه ومرفقه، والسائق لينك لملفه (`driverWorker`)، وتعديل (لو ليه الصفحة) وطباعة. بيتفتح من زرار "👁️ الملف" أو الاسم في القايمة، ومن تنبيهات لوحة التحكم، ومن ملف الساكن.
 - **صورة إقامة ورخصة السائق** في ملف المعدة والسيارة (والسيارة ليها صورة تالتة: رخصة السير `CAR_IDS`) (`pfIdsHtml`, `pickPfDoc`, `uploadPfDoc`): بتظهر الصورة نفسها (والـ PDF لينك)، وفيه زرارين صوّر وارفع. ولو مفيش صورة إقامة والسائق ساكن، بتظهر صورته من ملف الساكن. للمعدات بتستخدم `iqama_file`/`license_file` الموجودين من قبل.
@@ -71,7 +72,7 @@
 | `rooms` | المفتاح `(building, room)`: `beds (عدد الأسرّة), bedrooms, bathrooms, kitchen, gas, cylinders, washers, fridges` |
 | `timesheet` | `worker_id, work_date, time_in, time_out, hours, overtime` (unique على `worker_id, work_date`) |
 | `meals` | `id, worker_id, meal_date, breakfast, lunch` (unique على `worker_id, meal_date`) |
-| `cars` | `id, plate, car_type, model, driver, reg_expiry, ins_expiry, last_service, km, notes, iqama_file, license_file, reg_file (صورة رخصة السير)` |
+| `cars` | `id, plate, car_type, model, driver, driver_iqama (رقم إقامة السواق للربط), reg_expiry, ins_expiry, last_service, km, notes, iqama_file, license_file, reg_file (صورة رخصة السير)` |
 | `equipment` | `id, name, driver, kind, department (القسم), photo, iqama_no, license_no, operator_no, reg_expiry, ins_expiry, inspection_expiry, *_file, other_files (jsonb)` |
 | `meal_groups` | `id, name (unique), people (العدد الأساسي), price (سعر الفرد), sort, active` |
 | `meal_group_members` | `id, group_id (cascade), worker_id (unique، ساكن أو null، on delete set null), name` — الأسماء جوه كل مجموعة |
@@ -90,7 +91,7 @@
 - `setup.sql`: بيعمل/يكمّل كل الجداول والأعمدة. آمن يتشغّل كذا مرة، ومش بيفتح القواعد لو الأمان متشغّل.
 - `security.sql`: قواعد RLS (شوف 5).
 - `security-rollback.sql`: يرجّع كل حاجة مفتوحة لو حصلت مشكلة.
-- `check.sql`: جدول ✅/❌ (28 بند، بند 28 مجموعات التايم شيت) يأكد إن كله متجهز.
+- `check.sql`: جدول ✅/❌ (29 بند، بند 28 مجموعات التايم شيت، وبند 29 `cars.driver_iqama`) يأكد إن كله متجهز.
 - **الحالة الحالية (آخر تحديث 27 نوفمبر 2026):** `check.sql` فيه 27 بند. صاحب المشروع أكّد إن اللي جرّبه شغال (الأسرّة، والمشتريات، ورخصة السير، والديزل، والسكن الثالث، وغيرهم). وفي 28 نوفمبر بعت صورة `check.sql`: البنود من 17 لـ 27 كلها ✅، ومنهم **بند 18 (منع تكرار الإقامة)** و**بند 27 (الصيانة)**. قاعدة البيانات متجهزة.
 
 ## 5. الصلاحيات والأمان

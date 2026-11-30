@@ -41,6 +41,7 @@ select item as "البند", case when ok then '✅' else '❌' end as "الحا
   (27, 'صيانة السكن',                        to_regclass('public.maintenance') is not null
                                             and (select count(*) from pg_policies where schemaname = 'public' and tablename = 'maintenance') >= 1),
   (28, 'مجموعات التايم شيت (الأقسام والمشرفين)', to_regclass('public.ts_groups') is not null and to_regclass('public.ts_group_members') is not null
-                                            and (select count(*) from pg_policies where schemaname = 'public' and tablename in ('ts_groups', 'ts_group_members')) >= 2)
+                                            and (select count(*) from pg_policies where schemaname = 'public' and tablename in ('ts_groups', 'ts_group_members')) >= 2),
+  (29, 'رقم إقامة السواق في السيارات (الربط بالساكن)', exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'cars' and column_name = 'driver_iqama'))
 ) as t(n, item, ok)
 order by n;

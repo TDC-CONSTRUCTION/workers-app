@@ -864,6 +864,10 @@
     .pf-card h4 { margin: 0 0 10px !important; padding: 0 !important; background: none !important; color: #1e3a5f; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
     .pf-card h4 button { font-size: 13px; padding: 6px 12px; }
     .pf-today { border-top: 4px solid #2563eb; }
+    .drv-hint { display: block; font-size: 12px; line-height: 1.6; margin-top: -4px; }
+    .drv-hint:empty { display: none; }
+    .drv-hint.ok { color: #166534; }
+    .drv-hint.warn { color: #92400e; background: #fff7ed; border-radius: 8px; padding: 4px 8px; }
     .pf-today b { display: flex !important; align-items: center; gap: 6px; flex-wrap: wrap; }
     .pf-mini { font-size: 12px !important; padding: 4px 10px !important; border-radius: 8px; }
     .pf-sel { font-size: 13px; padding: 4px 6px; border-radius: 8px; max-width: 100%; font-weight: normal; }
@@ -1564,8 +1568,9 @@
           <div class="kind-pick" id="eqKindPick"></div>
         </div>
         <label>القسم <select id="eq_dept"></select></label>
-        <label>السائق <input id="eq_driver" list="eqDriverList" placeholder="اسم السائق" oninput="eqLicCheck()"></label>
-        <datalist id="eqDriverList"></datalist>
+        <label>السائق <input id="eq_driver" list="driverOptions" placeholder="اكتب اسم السواق أو رقم إقامته واختاره من القايمة" oninput="eqLicCheck(); drvHint('eq')" onchange="pickDriver('eq')"></label>
+        <small id="eq_driver_hint" class="drv-hint"></small>
+        <datalist id="driverOptions"></datalist>
         <p style="margin:5px 0 0; color:#475569">📄 المستندات: تاريخ الانتهاء + صورة أو PDF</p>
         <div id="eqDocs"></div>
         <label>مرفقات أخرى <input id="eq_other" type="file" multiple accept="image/*,application/pdf"></label>
@@ -1629,7 +1634,9 @@
         <label>رقم اللوحة <input id="c_plate" required></label>
         <label>النوع <input id="c_type" placeholder="تويوتا هايلكس"></label>
         <label>الموديل <input id="c_model" placeholder="2022"></label>
-        <label>السواق <input id="c_driver"></label>
+        <label>السواق <input id="c_driver" list="driverOptions" placeholder="اكتب اسم السواق أو رقم إقامته واختاره من القايمة" oninput="document.getElementById('c_driver_iq').value = ''; drvHint('car')" onchange="pickDriver('car')"></label>
+        <small id="c_driver_hint" class="drv-hint"></small>
+        <input type="hidden" id="c_driver_iq">
         <label>انتهاء الاستمارة <input id="c_reg" type="date"></label>
         <label>انتهاء التأمين <input id="c_ins" type="date"></label>
         <label>آخر صيانة <input id="c_service" type="date"></label>
@@ -3707,8 +3714,8 @@
       const info = (label, value) => `<div><small>${label}</small><b>${value || "-"}</b></div>`;
 
       // المعدات والسيارات اللي بيسوقها
-      const myEq = equipment.filter(e => (e.driver && e.driver.trim().toLowerCase() === w.name.trim().toLowerCase()) || (w.idNo && e.iqama_no === w.idNo));
-      const myCars = cars.filter(c => c.driver && c.driver.trim().toLowerCase() === w.name.trim().toLowerCase());
+      const myEq = equipment.filter(e => (e.driver || e.iqama_no) && driverWorker(e.driver, e.iqama_no) === w);
+      const myCars = cars.filter(c => (c.driver || c.driver_iqama) && driverWorker(c.driver, c.driver_iqama) === w);
       const vehicles = myEq.map(e => `<a onclick="navTo('eq', ${e.id})">🏗️ <b>${e.name}</b> ${eqState(e) === "bad" ? '<span class="badge bad">فيها مستند منتهي</span>' : eqState(e) === "warn" ? '<span class="badge warn">مستند قرب يخلص</span>' : ""}</a>`)
         .concat(myCars.map(c => `<a onclick="navTo('car', ${c.id})">🚗 <b>${c.car_type || "سيارة"}</b> <span class="plate">${c.plate}</span></a>`));
 
@@ -3855,15 +3862,62 @@
 
     // ===== الملف الشامل للمعدة والسيارة (في نفس نافذة ملف الساكن) =====
     // السائق كساكن (بالاسم أو برقم الإقامة)
-    function driverWorker(name, iqamaNo) {
-      const n = (name || "").trim().toLowerCase();
-      const all = workers.concat(archivedWorkers);
-      return (n && all.find(w => w.name.trim().toLowerCase() === n)) || (iqamaNo && all.find(w => w.idNo === iqamaNo)) || null;
+    // الربط برقم الإقامة الأول، وبعده الاسم (من غير ما الحروف الكبيرة والمسافات والأرقام العربي تفرق)
+    function drvIndex() {
+      return renderMemo("drvIdx", () => {
+        const byIq = new Map(), byName = new Map();
+        workers.concat(archivedWorkers).forEach(w => {
+          const iq = normIqama(w.idNo), n = searchNorm(w.name);
+          if (iq && !byIq.has(iq)) byIq.set(iq, w);
+          if (n && (!byName.has(n) || (byName.get(n).archived && !w.archived))) byName.set(n, w);
+        });
+        return { byIq, byName };
+      });
     }
+    function driverWorker(name, iqamaNo) {
+      const idx = drvIndex(), iq = normIqama(iqamaNo);
+      return (iq && idx.byIq.get(iq)) || idx.byName.get(searchNorm(name)) || null;
+    }
+    const carsHaveDriverIq = () => !cars.length || "driver_iqama" in cars[0];
+    // خانة السواق في فورم المعدة والسيارة: بتختار ساكن من القايمة (بالاسم أو الإقامة)
+    function fillDriverOptions() {
+      document.getElementById("driverOptions").innerHTML = workers.map(w => `<option value="${gmEsc(w.name)}${normIqama(w.idNo) ? " — " + normIqama(w.idNo) : ""}">`).join("");
+    }
+    const DRV = { eq: { input: "eq_driver", iq: "eq_iqama_no", hint: "eq_driver_hint" }, car: { input: "c_driver", iq: "c_driver_iq", hint: "c_driver_hint" } };
+    function pickDriver(kind) {
+      const f = DRV[kind], input = document.getElementById(f.input), iqEl = document.getElementById(f.iq);
+      const m = input.value.match(/^(.*?)\s+—\s+(\d{6,})$/);
+      if (m) {
+        const w = driverWorker("", m[2]);
+        input.value = w ? w.name : m[1].trim();
+        if (iqEl && w) iqEl.value = normIqama(w.idNo);
+      } else {
+        const w = driverWorker(input.value, "");
+        if (w && iqEl && !iqEl.value) iqEl.value = normIqama(w.idNo);
+      }
+      drvHint(kind);
+    }
+    function drvHint(kind) {
+      const f = DRV[kind], input = document.getElementById(f.input), iqEl = document.getElementById(f.iq), hint = document.getElementById(f.hint);
+      if (!hint || !input) return;
+      const name = input.value.trim();
+      if (!name || /\s+—\s+\d{6,}$/.test(name)) { hint.className = "drv-hint"; hint.innerHTML = ""; return; }
+      const wName = driverWorker(name, ""), wIq = iqEl && normIqama(iqEl.value) ? driverWorker("", iqEl.value) : null;
+      const w = wIq || wName;
+      // الاسم المكتوب مش هو صاحب رقم الإقامة
+      const clash = wIq && wName ? wIq !== wName : wIq && searchNorm(wIq.name) !== searchNorm(name);
+      hint.className = "drv-hint " + (w && !clash ? "ok" : "warn");
+      hint.innerHTML = clash
+        ? `⚠️ رقم الإقامة <bdi dir="ltr">${gmEsc(normIqama(iqEl.value))}</bdi> بتاع <b>${gmEsc(wIq.name)}</b>، والاسم المكتوب ${wName ? `بتاع <b>${gmEsc(wName.name)}</b>` : "مختلف"}. اختار السواق الصح من القايمة.`
+        : w
+        ? `✅ مربوط بالساكن: <b>${gmEsc(w.name)}</b> · 🪪 <bdi dir="ltr">${gmEsc(normIqama(w.idNo))}</bdi>${w.archived ? " · 🗂️ في الأرشيف" : " · 🏠 " + gmEsc(shortB(w.building)) + " " + gmEsc(w.room || "")}`
+        : "⚠️ مش لاقي ساكن بالاسم ده. اكتب جزء من الاسم أو رقم الإقامة، واختاره من القايمة اللي بتنزل.";
+    }
+    const drvBadge = (name, iq) => name && !driverWorker(name, iq) ? ' <span class="badge warn" title="السواق ده مش متسجّل كساكن، أو اسمه مكتوب بشكل مختلف">⚠️ مش متسجّل كساكن</span>' : "";
     function driverHtml(name, iqamaNo) {
       if (!name) return "";
       const w = driverWorker(name, iqamaNo);
-      return w ? `<a class="pf-driver" onclick="navTo('worker', ${w.id})" title="ملف السائق">👤 ${name}</a>` : "👤 " + name;
+      return w ? `<a class="pf-driver" onclick="navTo('worker', ${w.id})" title="ملف السائق">👤 ${gmEsc(name)}</a>` : "👤 " + gmEsc(name) + drvBadge(name, iqamaNo);
     }
     const daysLeftText = date => {
       if (!date) return "مفيش تاريخ";
@@ -4058,7 +4112,7 @@
       const st = sts.includes("bad") ? "bad" : sts.includes("warn") ? "warn" : "ok";
       const since = c.last_service ? Math.floor((new Date() - new Date(c.last_service)) / 86400000) : null;
       const edit = canOpen("cars");
-      const idsCard = await pfIdsHtml("car", c, driverWorker(c.driver));
+      const idsCard = await pfIdsHtml("car", c, driverWorker(c.driver, c.driver_iqama));
       openPfBox(`
         <div class="tsm-head">
           <span class="tsm-avatar" style="font-size:26px">🚗</span>
@@ -4072,7 +4126,7 @@
               ${pfInfo("اللوحة", `<span class="plate">${c.plate}</span>`)}
               ${pfInfo("النوع", c.car_type)}
               ${pfInfo("الموديل", c.model)}
-              ${pfInfo("السواق", driverHtml(c.driver))}
+              ${pfInfo("السواق", driverHtml(c.driver, c.driver_iqama))}
               ${pfInfo("العداد", c.km ? Number(c.km).toLocaleString("en-US") + " كم" : "")}
               ${pfInfo("آخر صيانة", c.last_service ? "🔧 " + c.last_service + ` <small style="display:inline;color:#64748b">(من ${since} يوم)</small>` : "")}
               ${pfInfo("ملاحظات", c.notes)}
@@ -4772,7 +4826,7 @@
         ok: c => !st(c).some(x => x === "bad" || x === "warn")
       };
       const result = cars.filter(tests[carFilter]).filter(c => !q ||
-        [c.plate, c.car_type, c.model, c.driver].join(" ").toLowerCase().includes(q));
+        searchNorm([c.plate, c.car_type, c.model, c.driver, c.driver_iqama].join(" ")).includes(searchNorm(q)));
       document.getElementById("carCount").textContent = "العدد: " + result.length;
       renderDashDocs();
 
@@ -4788,7 +4842,7 @@
           <td class="car-whocell"><div class="car-who"><span class="car-icon">🚗</span>
             <span><b onclick="showCarProfile(${c.id})" title="الملف الشامل">${c.car_type || "سيارة"}</b><small>${c.model ? "موديل " + c.model : ""}${c.notes ? (c.model ? " · " : "") + c.notes : ""}</small></span></div></td>
           <td class="car-platecell"><span class="plate">${c.plate}</span></td>
-          <td data-label="السواق">${c.driver ? "👤 " + c.driver : "-"}</td>
+          <td data-label="السواق">${c.driver ? driverHtml(c.driver, c.driver_iqama) : "-"}</td>
           <td data-label="الاستمارة">${expiryBadge(c.reg_expiry)}</td>
           <td data-label="التأمين">${expiryBadge(c.ins_expiry)}</td>
           <td data-label="آخر صيانة">${c.last_service ? "🔧 " + c.last_service : "-"}</td>
@@ -4824,6 +4878,9 @@
       document.getElementById("c_type").value = c.car_type || "";
       document.getElementById("c_model").value = c.model || "";
       document.getElementById("c_driver").value = c.driver || "";
+      document.getElementById("c_driver_iq").value = c.driver_iqama || "";
+      fillDriverOptions();
+      drvHint("car");
       document.getElementById("c_reg").value = c.reg_expiry || "";
       document.getElementById("c_ins").value = c.ins_expiry || "";
       document.getElementById("c_service").value = c.last_service || "";
@@ -4842,7 +4899,7 @@
         plate: document.getElementById("c_plate").value.trim(),
         car_type: document.getElementById("c_type").value,
         model: document.getElementById("c_model").value,
-        driver: document.getElementById("c_driver").value,
+        driver: document.getElementById("c_driver").value.trim(),
         reg_expiry: document.getElementById("c_reg").value || null,
         ins_expiry: document.getElementById("c_ins").value || null,
         last_service: document.getElementById("c_service").value || null,
@@ -4850,6 +4907,11 @@
         notes: document.getElementById("c_notes").value
       };
 
+      // رقم إقامة السواق (لو العمود اتعمل في Supabase)
+      if (carsHaveDriverIq()) {
+        const dw = driverWorker(row.driver, document.getElementById("c_driver_iq").value);
+        row.driver_iqama = row.driver ? (dw ? normIqama(dw.idNo) : (document.getElementById("c_driver_iq").value || null)) : null;
+      }
       const { error } = editingCarId
         ? await db.from("cars").update(row).eq("id", editingCarId)
         : await db.from("cars").insert(row);
@@ -6219,6 +6281,10 @@
       const dupN = base.filter(e => dupIds.has(e.id)).length;
       if (eqFilter === "dup" && !dupN) eqFilter = "all";
       if (dupN) document.getElementById("eqStats").innerHTML += card("dup", "red", dupN, "🪪 رخصة متكررة");
+      const noDrv = e => e.driver && !driverWorker(e.driver, e.iqama_no);
+      const noDrvN = base.filter(noDrv).length;
+      if (eqFilter === "nodrv" && !noDrvN) eqFilter = "all";
+      if (noDrvN) document.getElementById("eqStats").innerHTML += card("nodrv", "amber", noDrvN, "👤 سواق مش متسجّل كساكن");
 
       // شرايح الأنواع (اللي موجود منها بس)
       const kindCount = {};
@@ -6233,8 +6299,8 @@
       const q = document.getElementById("eqSearch").value.trim().toLowerCase();
       const result = base
         .filter(e => eqKindFilter === "all" || eqKind(e).key === eqKindFilter)
-        .filter(e => eqFilter === "all" || (eqFilter === "dup" ? dupIds.has(e.id) : eqState(e) === eqFilter))
-        .filter(e => !q || [e.name, e.driver, e.iqama_no, e.license_no, e.operator_no].join(" ").toLowerCase().includes(q));
+        .filter(e => eqFilter === "all" || (eqFilter === "dup" ? dupIds.has(e.id) : eqFilter === "nodrv" ? noDrv(e) : eqState(e) === eqFilter))
+        .filter(e => !q || searchNorm([e.name, e.driver, normIqama(e.iqama_no), e.license_no, e.operator_no].join(" ")).includes(searchNorm(q)));
       document.getElementById("eqCount").textContent = "العدد: " + result.length;
       renderDashDocs();
       if (equipment.length === 0) { list.innerHTML = "<div><p>لا يوجد معدات بعد — دوس ➕ إضافة معدة</p></div>"; return; }
@@ -6250,7 +6316,7 @@
           <td class="eq-numcell">${i + 1}</td>
           <td class="eq-whocell"><div class="eq-who">
             <span class="eq-thumb ${url ? "" : "kind"}">${url ? `<img src="${url}" onclick="viewEqPhoto('${e.photo}')" alt="">` : kindSvg(eqKind(e))}</span>
-            <span><b onclick="showEqProfile(${e.id})" title="الملف الشامل">${e.name}</b><small><span class="eq-kind-tag">${eqKind(e).label}</span>${e.driver ? "👤 " + e.driver : "بدون سائق"}</small></span>
+            <span><b onclick="showEqProfile(${e.id})" title="الملف الشامل">${e.name}</b><small><span class="eq-kind-tag">${eqKind(e).label}</span>${e.driver ? "👤 " + gmEsc(e.driver) + drvBadge(e.driver, e.iqama_no) : "بدون سائق"}</small></span>
           </div></td>`;
         EQ_DOCS.forEach(d => html += `<td data-label="${d.label}">${d.num
           ? (e[eqField(d)] ? `<span class="eq-num">${e[eqField(d)]}</span>${d.key === "license" && dupIds.has(e.id) ? ' <span class="badge bad" title="رقم الرخصة ده متسجّل على معدة تانية">⛔ متكرر</span>' : ""}` : "-")
@@ -6284,7 +6350,8 @@
       const dsel = document.getElementById("eq_dept");
       dsel.innerHTML = '<option value="">— بدون قسم —</option>' + deptList().map(d => `<option value="${gmEsc(d.name)}">${d.icon} ${gmEsc(d.name)}</option>`).join("");
       dsel.value = e.department || (editingEqId ? "" : (eqDeptFilter && eqDeptFilter !== "-" ? eqDeptFilter : ""));
-      document.getElementById("eqDriverList").innerHTML = workers.map(w => `<option value="${w.name}">`).join("");
+      fillDriverOptions();
+      setTimeout(() => drvHint("eq"), 0);
       document.getElementById("eqDocs").innerHTML = EQ_DOCS.map(d => `
         <div class="eq-doc">
           <b>${d.label}</b>
@@ -6470,7 +6537,7 @@
           filled.push(label + ": <b dir=\"ltr\">" + shown + "</b>");
         };
         if (found.name) { set("eq_name", found.name, "المعدة"); autoKind(); }
-        if (found.driver) set("eq_driver", found.driver, "السائق");
+        if (found.driver) { set("eq_driver", found.driver, "السائق"); setTimeout(() => drvHint("eq"), 0); }
         EQ_DOCS.forEach(function (d) {
           if (found[eqField(d)]) set("eq_" + eqField(d), found[eqField(d)], d.label);
         });
