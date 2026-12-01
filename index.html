@@ -865,6 +865,9 @@
     .pf-card h4 button { font-size: 13px; padding: 6px 12px; }
     .pf-today { border-top: 4px solid #2563eb; }
     .drv-hint { display: block; font-size: 12px; line-height: 1.6; margin-top: -4px; }
+    #appToast { position: fixed; bottom: 18px; left: 50%; transform: translate(-50%, 140%); background: #166534; color: white; padding: 10px 18px; border-radius: 12px; font-weight: bold; z-index: 5000; box-shadow: 0 6px 20px rgba(0,0,0,.25); transition: transform .25s; max-width: calc(100vw - 32px); text-align: center; pointer-events: none; }
+    #appToast.bad { background: #c0392b; }
+    #appToast.show { transform: translate(-50%, 0); }
     .dl-row { background: #f8fafc; border-radius: 10px; padding: 10px; display: grid; gap: 6px; font-size: 13px; }
     .dl-sug { display: flex; gap: 6px; flex-wrap: wrap; }
     .dl-done { background: #f0fdf4; color: #166534; }
@@ -1671,7 +1674,7 @@
         <span id="tsDayName"></span>
       </div>
       <input id="tsSearch" placeholder="🔍 ابحث بالاسم أو الإقامة أو الغرفة" oninput="tsPage = 0; showTimesheet()">
-      <button id="tsMarkAll" onclick="markAll()" style="background:#16a34a">✅ حضّر الكل</button>
+      <button id="tsMarkAll" onclick="markAll(this)" style="background:#16a34a">✅ حضّر الكل</button>
       <button onclick="openTsAll()" style="background:#7c3aed">📅 الكشف الشهري لكل العمال</button>
     </div>
     <div id="tsDepts"></div>
@@ -5152,7 +5155,7 @@
             <b>${g ? "👷 مجموعة " + gmEsc(g.supervisor) : "❔ عمال بدون مجموعة"} <small style="color:#64748b; font-weight:normal">· ${g ? gmEsc(g.department) + " · " : ""}${p} حاضر من ${list.length}</small></b>
             <button onclick="tsGroupBack()" style="background:#eef1f5; color:#1e3a5f">↩️ ${g ? gmEsc(d.name) : "الأقسام"}</button></div>
           <div class="tg-actions">
-            ${list.length ? `<button onclick="markAll()" style="background:#16a34a">✅ حضّر المجموعة</button>` : ""}
+            ${list.length ? `<button onclick="markAll(this)" style="background:#16a34a">✅ حضّر المجموعة</button>` : ""}
             ${g ? `<button onclick="openTgPick(${g.id})" style="background:#2563eb">➕ ضيف أو شيل عمال</button>
             <button onclick="openTgEdit(${g.id})" style="background:#eef1f5; color:#1e3a5f">✏️ تعديل المجموعة</button>` : ""}
           </div>
@@ -5514,16 +5517,40 @@
       showTimesheet();
     }
 
-    async function markAll() {
+    // التأكيد بدوستين على نفس الزرار (من غير رسالة المتصفح، عشان لو Chrome مانع الرسايل الزرار يفضل شغال)
+    async function markAll(btn) {
       const todo = tsResult.filter(w => !(tsRecords[w.id] && tsRecords[w.id].time_in));
-      if (todo.length === 0) { alert("كل العمال الظاهرين متسجّلين بالفعل"); return; }
-      if (!confirm("هيتسجّل " + todo.length + " عامل حاضر " + BASE_HOURS + " ساعات. متأكد؟")) return;
-
+      if (todo.length === 0) { appToast("✅ كل العمال الظاهرين متسجّلين حاضر بالفعل"); return; }
+      if (btn && !btn.dataset.label) { btn.dataset.label = btn.innerHTML; btn.dataset.bg = btn.style.background; }
+      const restore = () => { if (btn && btn.isConnected) { btn.innerHTML = btn.dataset.label; btn.style.background = btn.dataset.bg; btn.disabled = false; btn._armed = 0; } };
+      // كل زرار ليه تأكيده: الدوسة التانية لازم تبقى على نفس الزرار وفي خلال 5 ثواني
+      if (btn && !(btn._armed && Date.now() - btn._armed < 5000)) {
+        const token = btn._armed = Date.now();
+        btn.innerHTML = `⚠️ دوس تاني للتأكيد: ${todo.length} عامل حاضر ${BASE_HOURS} ساعات`;
+        btn.style.background = "#e08a1e";
+        setTimeout(() => { if (btn._armed === token) restore(); }, 5000);
+        return;
+      }
+      if (btn) btn._armed = 0;
+      if (btn) { btn.disabled = true; btn.innerHTML = "⏳ جاري التسجيل..."; }
       const rows = todo.map(w => makeTsRow(w.id, DEFAULT_IN, 0));
-      const { error } = await db.from("timesheet").upsert(rows, { onConflict: "worker_id,work_date" });
-      if (error) { alert("❌ محصلش حفظ: " + error.message); return; }
+      let error = null;
+      for (let i = 0; i < rows.length && !error; i += 500)
+        error = (await db.from("timesheet").upsert(rows.slice(i, i + 500), { onConflict: "worker_id,work_date" })).error;
+      restore();
+      if (error) { appToast("❌ محصلش حفظ: " + error.message, true); showTimesheet(); return; }
       rows.forEach(r => tsRecords[r.worker_id] = r);
       showTimesheet();
+      appToast(`✅ اتسجّل ${rows.length} عامل حاضر`);
+    }
+    // رسالة صغيرة تحت الشاشة بتختفي لوحدها
+    function appToast(text, bad) {
+      let el = document.getElementById("appToast");
+      if (!el) { el = document.createElement("div"); el.id = "appToast"; document.body.appendChild(el); }
+      el.textContent = text;
+      el.className = bad ? "bad show" : "show";
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.className = bad ? "bad" : "", bad ? 7000 : 3000);
     }
 
     async function saveTime(workerId) {
