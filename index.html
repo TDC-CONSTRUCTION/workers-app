@@ -675,6 +675,8 @@
     .tg-empty { background: white; border-radius: 16px; padding: 22px 16px; text-align: center; color: #475569; line-height: 1.8; }
     .tg-empty b { font-size: 34px; display: block; }
     .tg-link { color: #2563eb; cursor: pointer; text-decoration: none; white-space: nowrap; }
+    .ts-searching { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; background: #eff6ff; border: 1px solid #bfdbfe; color: #1e3a5f; border-radius: 12px; padding: 10px 14px; margin-bottom: 10px; font-weight: bold; }
+    .ts-searching button { background: #1e3a5f; font-size: 13px; padding: 6px 12px; }
     .ts-meta { display: flex !important; flex-wrap: wrap; gap: 2px 10px; align-items: center; }
     .ts-meta > * { unicode-bidi: isolate; white-space: nowrap; }
     .tg-modal { position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 60; display: flex; align-items: center; justify-content: center; padding: 15px; }
@@ -5114,8 +5116,10 @@
       return `<svg class="tg-ring" viewBox="0 0 60 60"><circle cx="30" cy="30" r="24" fill="none" stroke="#e2e8f0" stroke-width="7"/><circle cx="30" cy="30" r="24" fill="none" stroke="#16a34a" stroke-width="7" stroke-linecap="round" stroke-dasharray="${c * f} ${c}" transform="rotate(-90 30 30)"/><text x="30" y="35" text-anchor="middle" font-size="14" font-weight="bold" fill="#1e3a5f">${p}/${n}</text></svg>`;
     }
     const tgBarHtml = list => `<div class="tg-bar"><i style="width:${list.length ? Math.round(list.filter(tsIsIn).length / list.length * 100) : 0}%"></i></div>`;
+    function clearTsSearch() { document.getElementById("tsSearch").value = ""; tsPage = 0; showTimesheet(); }
     function setTsView(v) {
       tsView = v;
+      document.getElementById("tsSearch").value = "";
       try { localStorage.setItem("tsView", v); } catch (e) {}
       tsDept = ""; tsGroupSel = null; tsFilter = "all"; tsPage = 0;
       showTimesheet();
@@ -5162,7 +5166,8 @@
           ${g && !list.length ? `<div class="tg-empty"><b>👷</b>المجموعة لسه فاضية.<br><button onclick="openTgPick(${g.id})" style="background:#2563eb">➕ ضيف عمال للمجموعة</button></div>` : ""}`;
         return list.length > 0;
       }
-      if (q) { box.innerHTML = ""; return true; }   // البحث بيدوّر في كل العمال
+      // البحث بيدوّر في كل العمال، وفوقه سطر يرجّعك للأقسام
+      if (q) { box.innerHTML = `<div class="ts-searching">🔍 بتدوّر على «<bdi>${gmEsc(q)}</bdi>» في كل العمال <button onclick="clearTsSearch()">✖ امسح البحث وارجع للأقسام</button></div>`; return true; }
       // جوه قسم: كروت المجموعات
       if (tsDept) {
         const d = tgDept(tsDept), groups = tsGroups.filter(g => g.department === tsDept), l = tgDeptWorkers(tsDept);
