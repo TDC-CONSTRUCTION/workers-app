@@ -2361,7 +2361,11 @@
 
     let archivedWorkers = [];
     // العامل كان في السكن اليوم ده؟ (بعد ما جه وقبل ما يتأرشف)
-    const onDuty = (w, date) => (!w.arrival || date >= w.arrival) && (!w.archived || !w.archived_at || date <= w.archived_at);
+    // أول يوم للساكن: تاريخ القدوم، ولو فاضي تاريخ تسجيله في البرنامج
+    const startDay = w => w.arrival || w._start || "";
+    const onDuty = (w, date) => (!startDay(w) || date >= startDay(w)) && (!w.archived || !w.archived_at || date <= w.archived_at);
+    // الغياب: زي onDuty بس يوم الوصول نفسه مش بيتحسب غياب
+    const absentDuty = (w, date) => onDuty(w, date) && date !== startDay(w);
     // عامل نشط أو مؤرشف
     const findWorker = id => workers.find(x => x.id == id) || archivedWorkers.find(x => x.id == id);
 
@@ -2533,7 +2537,7 @@
         if (list) list.innerHTML = `<div><p>📡 الساكنين ماتحمّلوش. ${isNetErr(error) ? "النت مقطوع أو ضعيف، أو شبكة الشغل مانعة الموقع." : ""} دوس «🔄 جرّب تاني» فوق.</p></div>`;
         return;
       }
-      const all = data.map(w => ({ ...w, idNo: w.id_no, iqamaImg: w.iqama_img }));
+      const all = data.map(w => ({ ...w, idNo: w.id_no, iqamaImg: w.iqama_img, _start: w.created_at ? new Date(w.created_at).toLocaleDateString("en-CA") : "" }));
       // عمود انتهاء الإقامة موجود في قاعدة البيانات؟ (لو لسه سطر الـ SQL ماتشغّلش، منبعتهوش عشان الحفظ مايبوظش)
       hasIqamaExp = !data.length || "iqama_expiry" in data[0];
       workers = all.filter(w => !w.archived);
@@ -2733,7 +2737,7 @@
         country: document.getElementById("country").value,
        
         room: document.getElementById("room").value,
-        arrival: document.getElementById("arrival").value || null,
+        arrival: document.getElementById("arrival").value || new Date().toLocaleDateString("en-CA"),
         ...iqamaExpField(document.getElementById("iqamaExp").value),
                 blanket: document.getElementById("blanket").value,
         building: document.getElementById("building").value,
@@ -3240,7 +3244,7 @@
         let absent = 0;
         for (let d = 1; d <= info.days; d++) {
           const date = info.ym + "-" + String(d).padStart(2, "0");
-          if (date < today && onDuty(w, date) && !dates.has(date)) absent++;
+          if (date < today && absentDuty(w, date) && !dates.has(date)) absent++;
         }
         const hours = Math.round(recs.reduce((s, r) => s + Number(r.hours || 0), 0) * 100) / 100;
         const ot = Math.round(recs.reduce((s, r) => s + Number(r.overtime || 0), 0) * 100) / 100;
@@ -3841,7 +3845,7 @@
         let absent = 0;
         for (let d = 1; d <= days; d++) {
           const date = ym + "-" + String(d).padStart(2, "0");
-          if (date < today && onDuty(w, date) && !dates.has(date)) absent++;
+          if (date < today && absentDuty(w, date) && !dates.has(date)) absent++;
         }
         const hours = Math.round(recs.reduce((s, r) => s + Number(r.hours || 0), 0) * 100) / 100;
         const ot = Math.round(recs.reduce((s, r) => s + Number(r.overtime || 0), 0) * 100) / 100;
@@ -4570,6 +4574,7 @@
        // 12. نافذة الإضافة
     function openAdd() {
       document.getElementById("addBox").hidden = false;
+      if (!document.getElementById("arrival").value) document.getElementById("arrival").value = new Date().toLocaleDateString("en-CA");
       if (currentBuilding) document.getElementById("building").value = currentBuilding;
       if (currentRoom) document.getElementById("room").value = currentRoom;
       addBedHint(true);
@@ -5335,7 +5340,7 @@
     // ===== الغياب =====
     // الغايب = كان في السكن اليوم ده (onDuty) ومالوش تسجيل حضور
     function absentOn(date, recMap) {
-      return workers.filter(w => onDuty(w, date) && !(recMap[w.id] && recMap[w.id].time_in));
+      return workers.filter(w => absentDuty(w, date) && !(recMap[w.id] && recMap[w.id].time_in));
     }
     let absOpen = true;
     function absentText(date, list) {
@@ -5404,7 +5409,7 @@
       // محدش طلع خالص: يمكن في الأرشيف (ساب السكن)
       const archHit = q && !searched.length ? archivedWorkers.filter(w => workerMatch(w, q)).slice(0, 5) : [];
       const isIn = w => !!(tsRecords[w.id] && tsRecords[w.id].time_in);
-      const duty = w => !date || onDuty(w, date);
+      const duty = w => !date || absentDuty(w, date);
       tsResult = showList ? searched.filter(w => tsFilter === "all" || (tsFilter === "present" ? isIn(w) : duty(w) && !isIn(w))) : [];
       if (tsPage * PAGE_SIZE >= tsResult.length) tsPage = 0;
 
@@ -5635,6 +5640,8 @@
           if (Number(r.overtime) > 0) otDays.push(d);
          } else if (!onDuty(w, date)) {
           status = "خارج السكن";
+        } else if (date === startDay(w)) {
+          status = "يوم الوصول";
         } else if (date >= today) {
           status = "لسه";
         } else {
@@ -5808,7 +5815,7 @@
         const recs = byWorker[w.id] || {};
         const present = Object.keys(recs).length;
         // الغياب: الأيام اللي عدّت من يوم قدومه (لو متسجّل) ومفيش فيها حضور
-        const absent = passed.filter(date => onDuty(w, date) && !recs[Number(date.slice(8))]).length;
+        const absent = passed.filter(date => absentDuty(w, date) && !recs[Number(date.slice(8))]).length;
         const hours = Math.round(Object.values(recs).reduce((s, r) => s + Number(r.hours || 0), 0) * 100) / 100;
         const ot = Math.round(Object.values(recs).reduce((s, r) => s + Number(r.overtime || 0), 0) * 100) / 100;
         const rate = present + absent ? Math.round(present / (present + absent) * 100) : 0;
@@ -5870,7 +5877,7 @@
             const rec = r.recs[d];
             let cell;
             if (rec) cell = Number(rec.overtime) > 0 ? `<span class="gd o" title="أوفر تايم ${rec.overtime}">${rec.hours}</span>` : `<span class="gd p">${rec.hours}</span>`;
-            else if (date < today && onDuty(r.w, date)) cell = `<span class="gd a">غ</span>`;
+            else if (date < today && absentDuty(r.w, date)) cell = `<span class="gd a">غ</span>`;
             else cell = `<span class="gd f">·</span>`;
             html += `<td>${cell}</td>`;
           }
@@ -5894,7 +5901,7 @@
         for (let d = 1; d <= days; d++) {
           const date = ym + "-" + String(d).padStart(2, "0");
           const rec = r.recs[d];
-          row[d] = rec ? Number(rec.hours) : (date < today && onDuty(r.w, date) ? "غ" : "");
+          row[d] = rec ? Number(rec.hours) : (date < today && absentDuty(r.w, date) ? "غ" : "");
         }
         row["الحضور"] = r.present; row["الساعات"] = r.hours; row["أوفر تايم"] = r.ot;
         return row;
