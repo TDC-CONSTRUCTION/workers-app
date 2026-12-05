@@ -718,6 +718,10 @@
     .eq-photo-box .btns { display: flex; gap: 6px; flex-wrap: wrap; }
     #eqPhotoView { position: fixed; inset: 0; background: rgba(0,0,0,0.8); z-index: 60; display: flex; align-items: center; justify-content: center; padding: 15px; cursor: zoom-out; }
     #eqPhotoView[hidden] { display: none; }
+    .eq-photocell { text-align: center; }
+    .eq-eye { background: #eff6ff; border: 1px solid #bfdbfe; font-size: 18px; padding: 4px 10px; border-radius: 10px; cursor: pointer; }
+    .eq-eye:hover { background: #dbeafe; }
+    .eq-addph { background: #f1f5f9; color: #475569; border: 1px dashed #94a3b8; font-size: 12px; padding: 4px 8px; border-radius: 10px; cursor: pointer; white-space: nowrap; }
     #eqPhotoView img { max-width: 100%; max-height: 90vh; border-radius: 12px; }
     @media (max-width: 700px) {
       #eqList > div { padding: 8px; }
@@ -5996,10 +6000,45 @@
       showEquipment();
     }
 
-    function viewEqPhoto(path) {
-      if (!eqPhotoUrls[path]) return;
+    async function viewEqPhoto(path) {
+      if (!path) return;
+      if (!eqPhotoUrls[path]) {
+        const { data } = await db.storage.from("equipment").createSignedUrl(path, 3600);
+        if (!data || !data.signedUrl) { appToast("❌ الصورة مش راضية تفتح، جرّب تاني", true); return; }
+        eqPhotoUrls[path] = data.signedUrl;
+      }
       document.getElementById("eqPhotoBig").src = eqPhotoUrls[path];
       document.getElementById("eqPhotoView").hidden = false;
+    }
+    // ضيف صورة للمعدة من الجدول على طول (من غير ما تفتح التعديل)
+    let eqQuickId = null;
+    function eqQuickPhoto(id) {
+      eqQuickId = id;
+      let inp = document.getElementById("eqQuickFile");
+      if (!inp) {
+        inp = document.createElement("input");
+        inp.type = "file"; inp.accept = "image/*"; inp.id = "eqQuickFile"; inp.hidden = true;
+        inp.onchange = () => saveEqQuickPhoto(inp);
+        document.body.appendChild(inp);
+      }
+      inp.value = "";
+      inp.click();
+    }
+    async function saveEqQuickPhoto(inp) {
+      const file = inp.files[0], e = equipment.find(x => x.id === eqQuickId);
+      if (!file || !e) return;
+      appToast("⏳ جاري رفع الصورة...");
+      try {
+        const blob = await (await fetch(await resizeImage(file))).blob();
+        const path = await uploadEqFile(new File([blob], "photo.jpg", { type: "image/jpeg" }), "photo");
+        const { error } = await db.from("equipment").update({ photo: path }).eq("id", e.id);
+        if (error) { await db.storage.from("equipment").remove([path]); throw new Error(error.message); }
+        if (e.photo) await db.storage.from("equipment").remove([e.photo]);
+        e.photo = path;
+        await loadEqPhotos();
+        showEquipment();
+        appToast("✅ صورة " + e.name + " اتحفظت");
+      } catch (err) { appToast("❌ الصورة مترفعتش: " + err.message, true); }
     }
 
     // صورة المعدة في نافذة الإضافة/التعديل
@@ -6451,7 +6490,7 @@
 
       let html = `<div><table><tr class="eq-head"><th>#</th><th>المعدة</th>`;
       EQ_DOCS.forEach(d => html += `<th>${d.label}</th>`);
-      html += `<th>مرفقات</th><th></th></tr>`;
+      html += `<th>مرفقات</th><th>صورة المعدة</th><th></th></tr>`;
       result.forEach(function (e, i) {
         const state = eqState(e);
         const url = e.photo && eqPhotoUrls[e.photo];
@@ -6466,6 +6505,9 @@
           : expiryBadge(e[eqField(d)])} ${fileLink(e[d.key + "_file"])}</td>`);
         const others = e.other_files || [];
         html += `<td data-label="مرفقات أخرى">${others.length ? others.map(f => `<a class="file-link" title="${f.name}" onclick="openFile('${f.path}')">📎</a>`).join("") : "-"}</td>
+          <td data-label="صورة المعدة" class="eq-photocell">${e.photo
+            ? `<button class="eq-eye" onclick="viewEqPhoto('${e.photo}')" title="شوف صورة المعدة">👁️</button>`
+            : canOpen("moves") ? `<button class="eq-addph" onclick="eqQuickPhoto(${e.id})" title="ضيف صورة المعدة">📷 ضيف</button>` : "-"}</td>
           <td class="eq-actions"><div class="icon-btns">
             <button class="view" onclick="showEqProfile(${e.id})" title="الملف الشامل">👁️ الملف</button>
             <button class="edit" onclick="openEq(${e.id})">✏️ تعديل</button>
