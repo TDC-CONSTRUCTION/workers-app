@@ -719,6 +719,7 @@
     #eqPhotoView { position: fixed; inset: 0; background: rgba(0,0,0,0.8); z-index: 60; display: flex; align-items: center; justify-content: center; padding: 15px; cursor: zoom-out; }
     #eqPhotoView[hidden] { display: none; }
     .eq-photocell { text-align: center; }
+    .eq-comp { display: block; color: #7c3aed !important; font-weight: bold; font-size: 11px !important; }
     .eq-eye { background: #eff6ff; border: 1px solid #bfdbfe; font-size: 18px; padding: 4px 10px; border-radius: 10px; cursor: pointer; }
     .eq-eye:hover { background: #dbeafe; }
     .eq-addph { background: #f1f5f9; color: #475569; border: 1px dashed #94a3b8; font-size: 12px; padding: 4px 8px; border-radius: 10px; cursor: pointer; white-space: nowrap; }
@@ -1536,6 +1537,7 @@
     <div id="eqDeptBanner"></div>
     <div id="eqStats"></div>
     <div class="kind-chips" id="eqKindChips"></div>
+    <div class="kind-chips" id="eqCompanyChips"></div>
     <div id="eqBar" class="res-panel">
       <input id="eqSearch" placeholder="🔍 ابحث بالمعدة أو السائق أو أي رقم" oninput="showEquipment()">
       <b id="eqCount"></b>
@@ -1586,6 +1588,8 @@
           <div class="kind-pick" id="eqKindPick"></div>
         </div>
         <label>القسم <select id="eq_dept"></select></label>
+        <label>الشركة <select id="eq_company" onchange="document.getElementById('eq_company_new').hidden = this.value !== '__new'"></select></label>
+        <input id="eq_company_new" placeholder="اسم الشركة الجديدة" hidden>
         <label>السائق <input id="eq_driver" list="driverOptions" placeholder="اكتب اسم السواق أو رقم إقامته واختاره من القايمة" oninput="eqLicCheck(); drvHint('eq')" onchange="pickDriver('eq')"></label>
         <small id="eq_driver_hint" class="drv-hint"></small>
         <datalist id="driverOptions"></datalist>
@@ -1920,6 +1924,11 @@
         <h3><span class="ic">🤝</span>الكفلاء</h3>
         <textarea id="s_sponsors" placeholder="كفيل في كل سطر"></textarea>
         <small class="hint">كفيل في كل سطر. بيظهروا كاقتراحات في خانة الكفيل.</small>
+      </div>
+      <div class="set-card">
+        <h3><span class="ic">🏢</span>شركات المعدات</h3>
+        <textarea id="s_eqcomp" placeholder="شركة في كل سطر"></textarea>
+        <small class="hint">شركة في كل سطر. بتظهر في قايمة «الشركة» لما تضيف أو تعدّل معدة.</small>
       </div>
       <div class="set-card">
         <h3><span class="ic">💾</span>نسخة احتياطية</h3>
@@ -2786,7 +2795,9 @@
       name: "سجل السكن", sub: "إدارة السكن والمشروع",
       breakfast: 3.5, lunch: 9, hours: 10, timeIn: "07:00", warnDays: 30,
       countries: ["هندي", "بنجلاديشي", "نيبالي", "باكستاني", "مصري", "يمني", "فلبيني"],
-      sponsors: ["TDC", "Local Rental", "Contract Rental", "Talent House", "Saudi Reliance", "Alfauj"]
+      sponsors: ["TDC", "Local Rental", "Contract Rental", "Talent House", "Saudi Reliance", "Alfauj"],
+      // شركات المعدات (اللي بتتبعها كل معدة)
+      eqCompanies: ["ROAD TREND FOR TRNSPORT", "TAIA AL AMMAR", "RUKN AL-LFTIKHAR COMPANY", "Ayed AWAD", "SAJA SAAD AL GHAMDI", "AL-IKHLAS ARAB CONTRACTING CO", "Aliakht", "ARKAS COMPANY", "SUDHIR", "KAYAN RODAS", "ABDULRHAMAN AL GHAMDI", "WIND DREAM", "WIND SPEED", "AL-JUSSOOR UNITED", "TDC", "BYRNE", "DAYEEM"]
     };
     let settings = { ...DEFAULT_SETTINGS };
     let settingsReady = false;
@@ -2834,6 +2845,7 @@
       v("s_bprice", settings.breakfast); v("s_lprice", settings.lunch);
       v("s_hours", settings.hours); v("s_in", settings.timeIn); v("s_warn", settings.warnDays);
       v("s_countries", settings.countries.join("\n")); v("s_sponsors", settings.sponsors.join("\n"));
+      v("s_eqcomp", (settings.eqCompanies || []).join("\n"));
       document.getElementById("setNotice").innerHTML = settingsReady ? "" :
         '<div class="no-access" style="margin-bottom:12px; padding:16px"><b style="font-size:28px">🛠️</b>الإعدادات محتاجة جدول <code>app_settings</code> في Supabase عشان تتحفظ. لحد ما تشغّل الكود، التغييرات هتشتغل لحد ما تقفل الصفحة بس.</div>';
     }
@@ -2846,7 +2858,7 @@
         name: g("s_name") || DEFAULT_SETTINGS.name, sub: g("s_sub"),
         breakfast: Number(g("s_bprice")), lunch: Number(g("s_lprice")),
         hours: Number(g("s_hours")), timeIn: g("s_in") || "07:00", warnDays: Number(g("s_warn")),
-        countries: lines("s_countries"), sponsors: lines("s_sponsors")
+        countries: lines("s_countries"), sponsors: lines("s_sponsors"), eqCompanies: lines("s_eqcomp")
       };
       if (!(next.breakfast >= 0) || !(next.lunch >= 0)) { msg.textContent = "⚠️ أسعار الوجبات لازم تكون أرقام"; return; }
       if (!(next.hours > 0 && next.hours <= 24)) { msg.textContent = "⚠️ ساعات اليوم لازم تكون بين 1 و 24"; return; }
@@ -4192,6 +4204,7 @@
                 ${pfInfo("النوع", k.label)}
                 ${pfInfo("القسم", e.department ? `<a class="pf-driver" onclick="closeProfile(); showPage('moves'); openDept('${gmEsc(e.department)}')">${deptOf(e.department).icon} ${gmEsc(e.department)}</a>` : "")}
                 ${pfInfo("السائق", driverHtml(e.driver, e.iqama_no))}
+                ${pfInfo("الشركة", e.company ? "🏢 " + gmEsc(e.company) : "")}
                 ${nums.map(d => pfInfo("رقم " + d.label, e[eqField(d)] ? `<span class="eq-num">${e[eqField(d)]}</span>` : "")).join("")}
                 ${pfInfo("المرفقات", files ? files + " ملف" : "مفيش")}
               </div>
@@ -6266,6 +6279,15 @@
     const kindSvg = (k, cls) => `<svg class="${cls || ""}" viewBox="0 0 120 80" role="img" aria-label="${k.label}">${k.svg}</svg>`;
 
     let eqKindFilter = "all";
+    let eqCompanyFilter = "all";   // all — "-" بدون شركة — أو اسم الشركة
+    const hasCompanyCol = () => !equipment.length || "company" in equipment[0];
+    // الشركات: اللي في الإعدادات + أي شركة متسجّلة على معدة
+    function eqCompanyList() {
+      const base = (settings.eqCompanies || []).slice();
+      equipment.forEach(e => { const c = (e.company || "").trim(); if (c && !base.some(x => x.toLowerCase() === c.toLowerCase())) base.push(c); });
+      return base;
+    }
+    function setEqCompanyFilter(c) { eqCompanyFilter = eqCompanyFilter === c ? "all" : c; showEquipment(); }
     let eqKindSel = "other";
     let eqKindManual = false;
 
@@ -6478,11 +6500,23 @@
           present.map(k => `<button class="chip ${eqKindFilter === k.key ? "on" : ""}" onclick="setEqKindFilter('${k.key}')">${kindSvg(k)}${k.label} (${kindCount[k.key]})</button>`).join("")
         : "";
 
+      // أزرار الشركات (اللي عليها معدات بس)
+      const compCount = {};
+      base.forEach(e => { const c = (e.company || "").trim() || "-"; compCount[c] = (compCount[c] || 0) + 1; });
+      const comps = Object.keys(compCount).filter(c => c !== "-").sort((a, b) => compCount[b] - compCount[a]);
+      if (eqCompanyFilter !== "all" && !compCount[eqCompanyFilter]) eqCompanyFilter = "all";
+      document.getElementById("eqCompanyChips").innerHTML = comps.length
+        ? `<button class="chip ${eqCompanyFilter === "all" ? "on" : ""}" onclick="setEqCompanyFilter('all')">🏢 كل الشركات (${base.length})</button>` +
+          comps.map(c => `<button class="chip ${eqCompanyFilter === c ? "on" : ""}" onclick="setEqCompanyFilter(this.dataset.c)" data-c="${gmEsc(c)}">🏢 ${gmEsc(c)} (${compCount[c]})</button>`).join("") +
+          (compCount["-"] ? `<button class="chip ${eqCompanyFilter === "-" ? "on" : ""}" onclick="setEqCompanyFilter('-')">❔ بدون شركة (${compCount["-"]})</button>` : "")
+        : "";
+
       const q = document.getElementById("eqSearch").value.trim().toLowerCase();
       const result = base
         .filter(e => eqKindFilter === "all" || eqKind(e).key === eqKindFilter)
+        .filter(e => eqCompanyFilter === "all" || (eqCompanyFilter === "-" ? !(e.company || "").trim() : (e.company || "").trim() === eqCompanyFilter))
         .filter(e => eqFilter === "all" || (eqFilter === "dup" ? dupIds.has(e.id) : eqFilter === "nodrv" ? noDrv(e) : eqState(e) === eqFilter))
-        .filter(e => !q || searchNorm([e.name, e.driver, normIqama(e.iqama_no), e.license_no, e.operator_no].join(" ")).includes(searchNorm(q)));
+        .filter(e => !q || searchNorm([e.name, e.driver, normIqama(e.iqama_no), e.license_no, e.operator_no, e.company].join(" ")).includes(searchNorm(q)));
       document.getElementById("eqCount").textContent = "العدد: " + result.length;
       renderDashDocs();
       if (equipment.length === 0) { list.innerHTML = "<div><p>لا يوجد معدات بعد — دوس ➕ إضافة معدة</p></div>"; return; }
@@ -6498,7 +6532,7 @@
           <td class="eq-numcell">${i + 1}</td>
           <td class="eq-whocell"><div class="eq-who">
             <span class="eq-thumb ${url ? "" : "kind"}">${url ? `<img src="${url}" onclick="viewEqPhoto('${e.photo}')" alt="">` : kindSvg(eqKind(e))}</span>
-            <span><b onclick="showEqProfile(${e.id})" title="الملف الشامل">${e.name}</b><small><span class="eq-kind-tag">${eqKind(e).label}</span>${e.driver ? "👤 " + gmEsc(e.driver) + drvBadge(e.driver, e.iqama_no) : "بدون سائق"}</small></span>
+            <span><b onclick="showEqProfile(${e.id})" title="الملف الشامل">${e.name}</b><small><span class="eq-kind-tag">${eqKind(e).label}</span>${e.driver ? "👤 " + gmEsc(e.driver) + drvBadge(e.driver, e.iqama_no) : "بدون سائق"}</small>${e.company ? `<small class="eq-comp">🏢 ${gmEsc(e.company)}</small>` : ""}</span>
           </div></td>`;
         EQ_DOCS.forEach(d => html += `<td data-label="${d.label}">${d.num
           ? (e[eqField(d)] ? `<span class="eq-num">${e[eqField(d)]}</span>${d.key === "license" && dupIds.has(e.id) ? ' <span class="badge bad" title="رقم الرخصة ده متسجّل على معدة تانية">⛔ متكرر</span>' : ""}` : "-")
@@ -6535,6 +6569,11 @@
       const dsel = document.getElementById("eq_dept");
       dsel.innerHTML = '<option value="">— بدون قسم —</option>' + deptList().map(d => `<option value="${gmEsc(d.name)}">${d.icon} ${gmEsc(d.name)}</option>`).join("");
       dsel.value = e.department || (editingEqId ? "" : (eqDeptFilter && eqDeptFilter !== "-" ? eqDeptFilter : ""));
+      const csel = document.getElementById("eq_company");
+      csel.innerHTML = '<option value="">— اختار الشركة —</option>' + eqCompanyList().map(c => `<option value="${gmEsc(c)}">🏢 ${gmEsc(c)}</option>`).join("") + '<option value="__new">➕ شركة تانية...</option>';
+      csel.value = e.company || (editingEqId ? "" : (eqCompanyFilter !== "all" && eqCompanyFilter !== "-" ? eqCompanyFilter : ""));
+      document.getElementById("eq_company_new").value = "";
+      document.getElementById("eq_company_new").hidden = true;
       fillDriverOptions();
       setTimeout(() => drvHint("eq"), 0);
       document.getElementById("eqDocs").innerHTML = EQ_DOCS.map(d => `
@@ -6777,6 +6816,10 @@
         kind: eqKindSel
       };
       if (hasDeptCol()) row.department = document.getElementById("eq_dept").value || null;
+      if (hasCompanyCol()) {
+        const cv = document.getElementById("eq_company").value;
+        row.company = (cv === "__new" ? document.getElementById("eq_company_new").value.trim() : cv) || null;
+      }
       const toRemove = eqRemoved.slice();
 
       try {
@@ -6841,7 +6884,7 @@
     function exportEquipment() {
       if (equipment.length === 0) { alert("مفيش بيانات للتصدير"); return; }
       const rows = equipment.map(function (e, i) {
-        const r = { "#": i + 1, "المعدة": e.name, "السائق": e.driver || "" };
+        const r = { "#": i + 1, "المعدة": e.name, "الشركة": e.company || "", "السائق": e.driver || "" };
         EQ_DOCS.forEach(d => r[d.label] = e[eqField(d)] || "");
         r["مرفقات أخرى"] = (e.other_files || []).length;
         r["النوع"] = eqKind(e).label;
@@ -8184,7 +8227,7 @@
       const rows = equipment.map(e => {
         const t = elTotals(eqMonthRows.filter(r => r.equipment_id === e.id));
         const g = (k, u) => (t[k] || {})[u] || "";
-        return { "المعدة": e.name, "القسم": e.department || "", "السائق": e.driver || "", "ديزل (لتر)": g("diesel", "لتر"), "أوفر تايم (ساعة)": g("overtime", "ساعة"),
+        return { "المعدة": e.name, "الشركة": e.company || "", "القسم": e.department || "", "السائق": e.driver || "", "ديزل (لتر)": g("diesel", "لتر"), "أوفر تايم (ساعة)": g("overtime", "ساعة"),
           "خصم (ساعة)": g("deduction", "ساعة"), "خصم (يوم)": g("deduction", "يوم"), "خصم (ريال)": g("deduction", "ريال") };
       });
       const det = eqMonthRows.map(r => { const e = equipment.find(x => x.id === r.equipment_id) || {}; const d = EL_KINDS[r.kind] || {}; return { "التاريخ": r.log_date, "المعدة": e.name || "", "النوع": d.label || r.kind, "الكمية": elNum(r.qty), "الوحدة": r.unit || "", "ملاحظة": r.note || "" }; });
