@@ -1104,6 +1104,15 @@
       body.print-profile #profileBox { position: absolute; inset: 0; background: none; padding: 0; display: block; }
       body.print-profile #profileBox #profile { max-width: none; max-height: none; overflow: visible; background: white; box-shadow: none; }
       .pf-card { border: 1px solid #e2e8f0; break-inside: avoid; }
+      /* الملف في الطباعة أصغر: الصور متصغّرة، والحركات في 3 أعمدة */
+      body.print-profile #profile .img img { max-height: 5.5cm; width: auto !important; max-width: 100%; margin: 0 auto; object-fit: contain; }
+      body.print-profile #profile .img { min-height: 0 !important; }
+      body.print-profile #profile .pf-card { padding: 6px 10px !important; margin-bottom: 6px; }
+      body.print-profile #profile .pf-body { gap: 6px !important; }
+      body.print-profile #eqLogBox .pu-list { display: grid !important; grid-template-columns: repeat(3, 1fr); gap: 2px 8px; }
+      body.print-profile #eqLogBox .pu-row { padding: 2px 6px !important; font-size: 10px; min-height: 0; break-inside: avoid; }
+      body.print-profile #eqLogBox .pu-row small { font-size: 9px; }
+      body.print-profile #eqLogBox .pd { min-width: 0; font-size: 11px; }
       body.print-report #reportOut, body.print-report #reportOut * { visibility: visible; }
       body.print-report #reportOut { position: absolute; top: 0; right: 0; left: 0; margin: 0; box-shadow: none; }
       body.print-report #sidebar { display: none !important; }
