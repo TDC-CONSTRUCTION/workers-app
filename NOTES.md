@@ -89,6 +89,8 @@
 | `app_users` | `id, email, name, role, pages (text[]), active, last_login, created_at` |
 | `app_settings` | `key='main'`, `value` jsonb: `name, sub, breakfast, lunch, hours, timeIn, warnDays, countries[], sponsors[]` |
 
+**لينكات الصور:** بتفضل صالحة ساعة. `signedUrl(bucket, path, fresh)` بيحفظها 50 دقيقة بس (`LINK_TTL`). وصور المعدات (`eqPhotoUrls` و`eqPhotoAt`) بتتجدّد كل 10 دقايق ولما ترجع للتاب. وفيه listener لأي `<img>` يفشل وهو لينك `/storage/v1/object/sign/`: بيجيب لينك جديد مرة واحدة. صاحب المشروع اشتكى إن الصور بتختفي لما البرنامج يفضل مفتوح.
+
 **التخزين (Storage buckets، خاصة):** `iqama` (صور الإقامة)، `equipment` (صور وملفات المعدات، وصور إقامة ورخصة سواقين السيارات وأسماءها بتبدأ بـ `car_`). الكتابة في `equipment` مسموحة لصفحة `moves` أو `cars`. بنفتحها بروابط مؤقتة (`createSignedUrl(s)`).
 
 **ملفات SQL في `supabase/`:**

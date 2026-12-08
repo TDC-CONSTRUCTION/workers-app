@@ -4129,13 +4129,28 @@
     // ===== صورة إقامة ورخصة السائق (في ملف المعدة والسيارة) =====
     const PF_IDS = [{ key: "iqama", label: "🪪 الإقامة" }, { key: "license", label: "🚘 الرخصة" }];
     const isImagePath = p => /\.(jpe?g|png|webp|gif|bmp|heic)$/i.test(p || "");
+    // لينكات الصور مؤقتة (ساعة). بنحفظها 50 دقيقة بس، وبعدها بنجيب لينك جديد
+    const LINK_TTL = 50 * 60 * 1000;
     const signedCache = {};
-    async function signedUrl(bucket, path) {
-      const k = bucket + "/" + path;
-      if (signedCache[k]) return signedCache[k];
+    async function signedUrl(bucket, path, fresh) {
+      const k = bucket + "/" + path, c = signedCache[k];
+      if (!fresh && c && Date.now() - c.t < LINK_TTL) return c.url;
       const { data } = await db.storage.from(bucket).createSignedUrl(path, 3600);
-      return data ? (signedCache[k] = data.signedUrl) : "";
+      if (!data || !data.signedUrl) return "";
+      signedCache[k] = { url: data.signedUrl, t: Date.now() };
+      if (bucket === "equipment") { eqPhotoUrls[path] = data.signedUrl; eqPhotoAt[path] = Date.now(); }
+      return data.signedUrl;
     }
+    // أي صورة لينكها خلص: نجيب لينك جديد ونحمّلها تاني (مرة واحدة)
+    document.addEventListener("error", async ev => {
+      const img = ev.target;
+      if (!img || img.tagName !== "IMG" || img.dataset.relinked) return;
+      const m = (img.getAttribute("src") || "").match(/\/storage\/v1\/object\/sign\/([^/]+)\/([^?]+)/);
+      if (!m) return;
+      img.dataset.relinked = "1";
+      const url = await signedUrl(m[1], decodeURIComponent(m[2]), true);
+      if (url) img.src = url;
+    }, true);
     const carsHaveFiles = () => !cars.length || "license_file" in cars[0];
     const carsHaveReg = () => !cars.length || "reg_file" in cars[0];
     // السيارة ليها صورة تالتة: رخصة السير
@@ -4231,11 +4246,7 @@
       const e = equipment.find(x => x.id === id);
       if (!e) return;
       pfMark("eq", id, ym);
-      let url = e.photo ? eqPhotoUrls[e.photo] : "";
-      if (e.photo && !url) {
-        const { data } = await db.storage.from("equipment").createSignedUrl(e.photo, 3600);
-        if (data) url = eqPhotoUrls[e.photo] = data.signedUrl;
-      }
+      const url = e.photo ? await signedUrl("equipment", e.photo) : "";
       const k = eqKind(e);
       const st = eqState(e);
       const dated = EQ_DOCS.filter(d => !d.num), nums = EQ_DOCS.filter(d => d.num);
@@ -6064,22 +6075,25 @@
     }
 
     // روابط مؤقتة لصور المعدات (التخزين خاص)
-    let eqPhotoUrls = {};
+    let eqPhotoUrls = {}, eqPhotoAt = {};
+    const eqPhotoOld = p => !eqPhotoUrls[p] || Date.now() - (eqPhotoAt[p] || 0) > LINK_TTL;
     async function loadEqPhotos() {
-      const paths = equipment.map(e => e.photo).filter(p => p && !eqPhotoUrls[p]);
+      const paths = [...new Set(equipment.map(e => e.photo).filter(p => p && eqPhotoOld(p)))];
       if (!paths.length) return;
       const { data, error } = await db.storage.from("equipment").createSignedUrls(paths, 3600);
       if (error || !data) return;
-      data.forEach(x => { if (x.signedUrl) eqPhotoUrls[x.path] = x.signedUrl; });
-      showEquipment();
+      data.forEach(x => { if (x.signedUrl) { eqPhotoUrls[x.path] = x.signedUrl; eqPhotoAt[x.path] = Date.now(); } });
+      renderIfOpen("moves", showEquipment);
     }
+    // البرنامج مفتوح فترة طويلة: نجدّد لينكات صور المعدات كل 10 دقايق لو قربت تخلص، ولما ترجع للتاب
+    setInterval(() => { if (equipment.length) loadEqPhotos(); }, 10 * 60 * 1000);
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && equipment.length) loadEqPhotos(); });
 
     async function viewEqPhoto(path) {
       if (!path) return;
-      if (!eqPhotoUrls[path]) {
-        const { data } = await db.storage.from("equipment").createSignedUrl(path, 3600);
-        if (!data || !data.signedUrl) { appToast("❌ الصورة مش راضية تفتح، جرّب تاني", true); return; }
-        eqPhotoUrls[path] = data.signedUrl;
+      if (eqPhotoOld(path)) {
+        const url = await signedUrl("equipment", path, true);
+        if (!url) { appToast("❌ الصورة مش راضية تفتح، جرّب تاني", true); return; }
       }
       document.getElementById("eqPhotoBig").src = eqPhotoUrls[path];
       document.getElementById("eqPhotoView").hidden = false;
