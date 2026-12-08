@@ -871,6 +871,7 @@
     .pf-card h4 { margin: 0 0 10px !important; padding: 0 !important; background: none !important; color: #1e3a5f; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
     .pf-card h4 button { font-size: 13px; padding: 6px 12px; }
     .pf-today { border-top: 4px solid #2563eb; }
+    .pg-print { background: #eef1f5 !important; color: #1e3a5f !important; font-size: 16px !important; padding: 4px 10px !important; border-radius: 10px; vertical-align: middle; }
     .drv-hint { display: block; font-size: 12px; line-height: 1.6; margin-top: -4px; }
     #appToast { position: fixed; bottom: 18px; left: 50%; transform: translate(-50%, 140%); background: #166534; color: white; padding: 10px 18px; border-radius: 12px; font-weight: bold; z-index: 5000; box-shadow: 0 6px 20px rgba(0,0,0,.25); transition: transform .25s; max-width: calc(100vw - 32px); text-align: center; pointer-events: none; }
     #appToast.bad { background: #c0392b; }
@@ -1086,6 +1087,15 @@
     }
     @media print {
       .print-hide { display: none !important; }
+      * { content-visibility: visible !important; }
+      body.print-page .print-target, body.print-page .print-target * { visibility: visible; }
+      body.print-page .print-target { position: absolute; top: 0; right: 0; left: 0; margin: 0; padding: 0 !important; }
+      body.print-page .print-target button, body.print-page .print-target input[type=file], body.print-page .print-target .icon-btns,
+      body.print-page .print-target .tg-edit, body.print-page .print-target .ts-chips, body.print-page .print-target .kind-chips,
+      body.print-page .print-target input[placeholder*="🔍"], body.print-page .print-target .pager { display: none !important; }
+      body.print-page .print-target input, body.print-page .print-target select { border: none !important; background: none !important; }
+      body.print-page .print-target table { font-size: 11px; }
+      body.print-page .print-target tr { break-inside: avoid; }
       body { background: white !important; padding: 0 !important; max-width: none !important; }
       body * { visibility: hidden; }
       #app { display: block !important; }
@@ -3205,10 +3215,14 @@
     // ===== الطباعة =====
     // الطباعة: اللي هيتطبع بس بيفضل، وكل حاجة تانية بتتشال من الورق خالص
     // (قبل كده كانت بتستخبى بس ومكانها فاضل، فكان بيطلع ورق أبيض كتير)
-    function printWith(cls) {
-      const target = document.querySelector({ "print-profile": "#profileBox", "print-report": "#reportOut", "print-gm": "#gmPrint" }[cls]);
+    const PRINT_TARGETS = { "print-profile": "#profileBox", "print-report": "#reportOut", "print-gm": "#gmPrint", "print-page": ".page:not([hidden])" };
+    let printCleanup = null;
+    function preparePrint(cls) {
+      if (printCleanup) printCleanup();
+      const target = document.querySelector(PRINT_TARGETS[cls]);
       const hidden = [];
       if (target) {
+        if (cls === "print-page") target.classList.add("print-target");
         for (let el = target; el.parentElement && el !== document.body; el = el.parentElement) {
           for (const sib of el.parentElement.children) {
             if (sib !== el && !sib.classList.contains("print-hide")) { sib.classList.add("print-hide"); hidden.push(sib); }
@@ -3216,20 +3230,35 @@
         }
       }
       document.body.classList.add(cls);
-      let done = false;
-      const cleanup = () => {
-        if (done) return;
-        done = true;
+      printCleanup = () => {
         hidden.forEach(x => x.classList.remove("print-hide"));
+        if (target) target.classList.remove("print-target");
         document.body.classList.remove(cls);
-        window.removeEventListener("afterprint", cleanup);
+        printCleanup = null;
       };
-      window.addEventListener("afterprint", cleanup);
+    }
+    function printWith(cls) {
+      preparePrint(cls);
       const t0 = Date.now();
       window.print();
       // الكمبيوتر بيستنى لحد ما نافذة الطباعة تتقفل؛ الموبايل لأ، فبنستنى afterprint (وبحد أقصى 4 ثواني)
-      if (Date.now() - t0 > 400) cleanup(); else setTimeout(cleanup, 4000);
+      if (Date.now() - t0 > 400) { if (printCleanup) printCleanup(); }
+      else setTimeout(() => { if (printCleanup) printCleanup(); }, 4000);
     }
+    // Ctrl + P من أي صفحة: يطبع الصفحة اللي قدامك
+    window.addEventListener("beforeprint", () => {
+      if (![...document.body.classList].some(c => c.startsWith("print-"))) preparePrint("print-page");
+    });
+    window.addEventListener("afterprint", () => { if (printCleanup) printCleanup(); });
+    // زرار 🖨️ جنب عنوان كل صفحة
+    function addPagePrintButtons() {
+      document.querySelectorAll("section.page").forEach(sec => {
+        if (["page-settings", "page-users", "page-reports"].includes(sec.id)) return;
+        const h = sec.querySelector("h2");
+        if (h && !h.querySelector(".pg-print")) h.insertAdjacentHTML("beforeend", ' <button class="pg-print no-print" onclick="printWith(\'print-page\')" title="اطبع الصفحة دي">🖨️</button>');
+      });
+    }
+    addPagePrintButtons();
 
     // ===== التقارير =====
     let repCurrent = "";
