@@ -1085,6 +1085,7 @@
       .pf-actions button { flex: 1; }
     }
     @media print {
+      .print-hide { display: none !important; }
       body { background: white !important; padding: 0 !important; max-width: none !important; }
       body * { visibility: hidden; }
       #app { display: block !important; }
@@ -3202,10 +3203,32 @@
     })();
 
     // ===== الطباعة =====
+    // الطباعة: اللي هيتطبع بس بيفضل، وكل حاجة تانية بتتشال من الورق خالص
+    // (قبل كده كانت بتستخبى بس ومكانها فاضل، فكان بيطلع ورق أبيض كتير)
     function printWith(cls) {
+      const target = document.querySelector({ "print-profile": "#profileBox", "print-report": "#reportOut", "print-gm": "#gmPrint" }[cls]);
+      const hidden = [];
+      if (target) {
+        for (let el = target; el.parentElement && el !== document.body; el = el.parentElement) {
+          for (const sib of el.parentElement.children) {
+            if (sib !== el && !sib.classList.contains("print-hide")) { sib.classList.add("print-hide"); hidden.push(sib); }
+          }
+        }
+      }
       document.body.classList.add(cls);
+      let done = false;
+      const cleanup = () => {
+        if (done) return;
+        done = true;
+        hidden.forEach(x => x.classList.remove("print-hide"));
+        document.body.classList.remove(cls);
+        window.removeEventListener("afterprint", cleanup);
+      };
+      window.addEventListener("afterprint", cleanup);
+      const t0 = Date.now();
       window.print();
-      setTimeout(() => document.body.classList.remove(cls), 500);
+      // الكمبيوتر بيستنى لحد ما نافذة الطباعة تتقفل؛ الموبايل لأ، فبنستنى afterprint (وبحد أقصى 4 ثواني)
+      if (Date.now() - t0 > 400) cleanup(); else setTimeout(cleanup, 4000);
     }
 
     // ===== التقارير =====
