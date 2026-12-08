@@ -7547,6 +7547,21 @@
       if (typeof v === "string") { const t = v.trim(); if (/^\d{4}-\d{2}-\d{2}$/.test(t)) return t; return toIsoDate(t) || ""; }
       return "";
     }
+    // "1-8، 12، 15-20" بدل لستة طويلة
+    function gmDaysText(days) {
+      if (!days.length) return "مفيش";
+      const parts = [];
+      let a = null, prev = null, m = "";
+      const nd = d => new Date(d + "T12:00:00");
+      days.forEach(d => {
+        if (a && (nd(d) - nd(prev)) === 864e5) { prev = d; return; }
+        if (a) parts.push(a === prev ? `${Number(a.slice(8))}` : `${Number(a.slice(8))}-${Number(prev.slice(8))}`);
+        a = prev = d;
+      });
+      parts.push(a === prev ? `${Number(a.slice(8))}` : `${Number(a.slice(8))}-${Number(prev.slice(8))}`);
+      const months = [...new Set(days.map(d => Number(d.slice(5, 7))))];
+      return parts.join("، ") + (months.length === 1 ? ` (شهر ${months[0]})` : "");
+    }
     async function readGmImport(input) {
       const file = input.files[0];
       input.value = "";
@@ -7565,13 +7580,21 @@
         if (!cols.length) return;
         const groups = [];
         let total = null;
+        // أيام لسه ماجتش (بعد النهارده): بنتجاهلها، عشان أرقام قديمة أو معادلات في آخر الشيت ماتتسجّلش
+        const today = todayIso(), future = new Set();
+        let skipped = 0;
         for (let i = hi + 1; i < rows.length; i++) {
           const r = rows[i] || [];
           const name = String(r[0] == null ? "" : r[0]).trim();
           if (!name) continue;
           if (name.toUpperCase() === "TOTAL") { const nums = r.filter(x => typeof x === "number"); total = nums.length ? nums[nums.length - 1] : null; break; }
           const cells = [];
-          cols.forEach(([c, d]) => { const v = r[c]; if (typeof v === "number" && v > 0) cells.push([d, v]); });
+          cols.forEach(([c, d]) => {
+            const v = r[c];
+            if (!(typeof v === "number" && v > 0)) return;
+            if (d > today) { future.add(d); skipped++; return; }
+            cells.push([d, v]);
+          });
           groups.push({ name, count: typeof r[1] === "number" ? r[1] : null, cells });
         }
         if (!groups.length) return;
@@ -7579,7 +7602,8 @@
         cols.forEach(([, d]) => months[d.slice(0, 7)] = (months[d.slice(0, 7)] || 0) + 1);
         const month = Object.entries(months).sort((a, b) => b[1] - a[1])[0][0];
         const sum = groups.reduce((s, g) => s + g.cells.reduce((t, c) => t + c[1], 0), 0);
-        sheets.push({ sheet: sn, title: String((rows[0] || [])[0] || sn), month, groups, total, sum });
+        const days = [...new Set(groups.flatMap(g => g.cells.map(c => c[0])))].sort();
+        sheets.push({ sheet: sn, title: String((rows[0] || [])[0] || sn), month, groups, total, sum, days, future: [...future].sort(), skipped });
       });
       if (!sheets.length) { alert("مالقيتش في الملف شيت فطار بالشكل المعروف (NAME و COUNT وأيام الشهر)."); return; }
       sheets.sort((a, b) => a.month.localeCompare(b.month));
@@ -7589,7 +7613,9 @@
       const special = newNames.filter(n => GM_PRICES[n.toLowerCase()] != null);
       document.getElementById("gmImportBody").innerHTML = `<div class="gm-imp">
         ${sheets.map(s => `📄 <b>${gmEsc(s.title)}</b> — ${monthLabel(s.month)}: ${s.groups.length} مجموعة، ${s.groups.reduce((t, g) => t + g.cells.length, 0)} خانة، إجمالي <b>${money(s.sum)}</b>
-          ${s.total == null ? "" : Math.abs(s.total - s.sum) < 0.01 ? '<span class="badge ok">✅ زي إجمالي الشيت</span>' : `<span class="badge warn">⚠️ إجمالي الشيت ${money(s.total)}</span>`}`).join("<br>")}
+          ${s.total == null ? "" : Math.abs(s.total - s.sum) < 0.01 ? '<span class="badge ok">✅ زي إجمالي الشيت</span>' : `<span class="badge warn">⚠️ إجمالي الشيت ${money(s.total)}</span>`}
+          <br><small>📅 الأيام اللي هتتسجّل: ${gmDaysText(s.days)}</small>
+          ${s.skipped ? `<br><small style="color:#92400e">⏭️ اتجاهلت ${s.skipped} خانة في أيام لسه ماجتش (${s.future.map(d => `${Number(d.slice(8))}/${Number(d.slice(5, 7))}`).join("، ")})</small>` : ""}`).join("<br>")}
         <br>👥 مجموعات جديدة هتتعمل: <b>${newNames.length}</b>${newNames.length ? ` (السعر ${num(BREAKFAST_PRICE)} للفرد${special.length ? "، ما عدا " + special.map(n => gmEsc(n) + " " + num(GM_PRICES[n.toLowerCase()])).join(" و ") : ""})` : ""}
       </div>
       <small style="color:#92400e">⚠️ لو فيه أيام متسجّلة قبل كده في الشهور دي لنفس المجموعات، هتتبدّل بأرقام الملف. ولو المبلغ مش مظبوط على العدد × السعر، بيتحفظ المبلغ زي ما هو.</small>`;
@@ -7638,6 +7664,15 @@
         }));
         const err = await gmUpsertMany(Object.values(rows), msg);
         if (err) { done("❌ الأيام ماتحفظتش كلها: " + err.message + " — جرّب تاني، مش هيتكرر حاجة."); return; }
+        // الأيام اللي لسه ماجتش واللي فيها أرقام في الشيت: لو اتسجّلت غلط في استيراد قديم، تتمسح
+        for (const s of gmImport) {
+          if (!s.future || !s.future.length) continue;
+          const ids = s.groups.map(gr => byName[gr.name.toLowerCase()]).filter(Boolean).map(g => g.id);
+          for (let i = 0; i < ids.length; i += 100) {
+            const { error } = await db.from("group_meals").delete().in("group_id", ids.slice(i, i + 100)).in("meal_date", s.future);
+            if (error) { done("⚠️ الأيام اتحفظت، بس الأيام اللي لسه ماجتش ماتمسحتش: " + error.message); return; }
+          }
+        }
       } catch (e) { done("❌ " + e.message); return; }
       done("");
       document.getElementById("gmImportBox").hidden = true;
