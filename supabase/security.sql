@@ -46,6 +46,7 @@ language sql stable security definer set search_path = public as $$
   select exists (
     select 1 from app_users u
     where lower(u.email) = app_email() and u.active
+      and u.role <> 'مشاهد'          -- المشاهد بيشوف بس، ومينفعش يعدّل في أي حاجة
       and (u.role = 'مدير' or page = any(u.pages))
   )
 $$;

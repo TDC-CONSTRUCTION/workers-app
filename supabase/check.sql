@@ -43,6 +43,7 @@ select item as "البند", case when ok then '✅' else '❌' end as "الحا
   (28, 'مجموعات التايم شيت (الأقسام والمشرفين)', to_regclass('public.ts_groups') is not null and to_regclass('public.ts_group_members') is not null
                                             and (select count(*) from pg_policies where schemaname = 'public' and tablename in ('ts_groups', 'ts_group_members')) >= 2),
   (29, 'رقم إقامة السواق في السيارات (الربط بالساكن)', exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'cars' and column_name = 'driver_iqama')),
-  (30, 'شركة المعدة', exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'equipment' and column_name = 'company'))
+  (30, 'شركة المعدة', exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'equipment' and column_name = 'company')),
+  (31, 'المشاهد بيشوف بس من غير تعديل',  to_regprocedure('public.app_can(text)') is not null and pg_get_functiondef('public.app_can(text)'::regprocedure) like '%مشاهد%')
 ) as t(n, item, ok)
 order by n;

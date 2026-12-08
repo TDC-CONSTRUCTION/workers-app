@@ -871,6 +871,17 @@
     .pf-card h4 { margin: 0 0 10px !important; padding: 0 !important; background: none !important; color: #1e3a5f; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
     .pf-card h4 button { font-size: 13px; padding: 6px 12px; }
     .pf-today { border-top: 4px solid #2563eb; }
+    .ro-badge { background: #e2e8f0; color: #334155; border-radius: 999px; padding: 0 8px; font-size: 10px; font-weight: bold; }
+    /* حساب «مشاهد»: زراير التعديل والإضافة والمسح مستخبية، والخانات مقفولة */
+    body.ro .icon-btns .edit, body.ro .icon-btns .del, body.ro .res-head-btns, body.ro .tg-actions, body.ro .tg-edit,
+    body.ro #tsMarkAll, body.ro .btn-in, body.ro .btn-x, body.ro .eq-addph, body.ro .el-add, body.ro .pf-actions button:not(.pf-close),
+    body.ro .pf-iqama .btns, body.ro .pf-id .btns, body.ro .dl-pick, body.ro .dl-sug,
+    body.ro [onclick*="openAdd("], body.ro [onclick*="openEq()"], body.ro [onclick*="openCar()"], body.ro [onclick*="openMnt()"], body.ro [onclick*="openPu("],
+    body.ro [onclick*="openTgEdit"], body.ro [onclick*="openTgPick"], body.ro [onclick*="tgAddHere"], body.ro [onclick*="openArchive"], body.ro [onclick*="restoreWorker"],
+    body.ro [onclick*="pfSetToday"], body.ro [onclick*="openDrvLink"], body.ro [onclick*="openMerge"], body.ro [onclick*="setMntStatus"], body.ro [onclick*="openDeptPick"],
+    body.ro [onclick*="impFile"], body.ro [onclick*="gmImportFile"], body.ro [onclick*="mealAll"], body.ro [onclick*="mealRoomToggle"], body.ro [onclick*="mealAllRooms"],
+    body.ro #pfGroup select, body.ro .pf-sel, body.ro #page-settings .set-save { display: none !important; }
+    body.ro #page-timesheet input[type=time], body.ro #page-timesheet .ts-ot, body.ro #page-meals input[type=checkbox], body.ro .mr-nm, body.ro .mr-big { pointer-events: none; opacity: .75; }
     .pg-print { background: #eef1f5 !important; color: #1e3a5f !important; font-size: 16px !important; padding: 4px 10px !important; border-radius: 10px; vertical-align: middle; }
     .drv-hint { display: block; font-size: 12px; line-height: 1.6; margin-top: -4px; }
     #appToast { position: fixed; bottom: 18px; left: 50%; transform: translate(-50%, 140%); background: #166534; color: white; padding: 10px 18px; border-radius: 12px; font-weight: bold; z-index: 5000; box-shadow: 0 6px 20px rgba(0,0,0,.25); transition: transform .25s; max-width: calc(100vw - 32px); text-align: center; pointer-events: none; }
@@ -2243,6 +2254,17 @@
         const url = typeof input === "string" ? input : (input && input.url) || "";
         if (!url.startsWith(SUPABASE_URL)) return _fetch(input, init);
         const u = new URL(url), method = (init && init.method) || "GET";
+        // حساب «مشاهد»: أي حفظ أو مسح أو رفع بيترفض هنا (وقاعدة البيانات كمان بترفضه)
+        let viewer = false;
+        try { viewer = isViewer(); } catch (e) {}
+        if (viewer && method !== "GET" && method !== "HEAD") {
+          const p = u.pathname;
+          const write = (/\/rest\/v1\//.test(p) && !/\/rest\/v1\/rpc\//.test(p)) || (/\/storage\/v1\/object\//.test(p) && !/\/object\/(sign|list)\//.test(p));
+          if (write) {
+            if (!/\/app_users/.test(p) && typeof appToast === "function") appToast("👁️ حسابك «مشاهد»: تشوف بس، ومينفعش تعدّل", true);
+            return Promise.resolve(new Response(JSON.stringify({ message: "حسابك مشاهد: عرض بس من غير تعديل", code: "42501" }), { status: 403, headers: { "content-type": "application/json" } }));
+          }
+        }
         let label;
         const rest = u.pathname.match(/\/rest\/v1\/(rpc\/)?([\w]+)/);
         if (rest) {
@@ -2973,7 +2995,8 @@
       "مشرف سكن": { cls: "r-house", color: "#16a34a", pages: ["dashboard", "residents", "meals", "maintenance", "archive", "reports"] },
       "مشرف مشروع": { cls: "r-project", color: "#2563eb", pages: ["dashboard", "timesheet", "moves", "cars", "reports"] },
       "مدخل بيانات": { cls: "r-data", color: "#d97706", pages: ["residents", "meals", "timesheet"] },
-      "مشاهد": { cls: "r-view", color: "#64748b", pages: ["dashboard", "reports"] }
+      // مشاهد: يشوف كل حاجة (ماعدا المستخدمين والإعدادات) ومن غير أي تعديل
+      "مشاهد": { cls: "r-view", color: "#64748b", pages: PAGES.map(x => x.key).filter(k => k !== "users" && k !== "settings") }
     };
     let appUsers = [];
     let me = null;            // صف المستخدم الحالي في جدول app_users
@@ -2987,8 +3010,11 @@
       if (!usersReady || me === null && usersEmpty) return PAGES.map(x => x.key);
       if (!me) return ["dashboard"];
       if (!me.active) return [];
-      return me.role === "مدير" ? PAGES.map(x => x.key) : (me.pages || []);
+      if (me.role === "مدير") return PAGES.map(x => x.key);
+      if (me.role === "مشاهد") return ROLES["مشاهد"].pages;
+      return me.pages || [];
     }
+    const isViewer = () => !!(me && me.role === "مشاهد" && me.active);
     const canOpen = name => myPages().includes(name);
 
     async function loadMe() {
@@ -3021,6 +3047,7 @@
 
     function applyPermissions() {
       const pages = myPages();
+      document.body.classList.toggle("ro", isViewer());
       document.querySelectorAll(".nav[data-page]").forEach(b => b.hidden = !pages.includes(b.dataset.page));
       // نخفي عنوان المجموعة لو كل صفحاتها مستخبية
       document.querySelectorAll(".nav-group").forEach(function (g) {
@@ -3037,7 +3064,7 @@
       });
       document.getElementById("dashAlerts").hidden = !pages.includes("moves") && !pages.includes("cars") && !pages.includes("residents");
       const side = document.getElementById("sideUser");
-      side.innerHTML = myEmail ? `👤 ${me ? me.name + ` <span class="role ${(ROLES[me.role] || {}).cls || "r-view"}" style="font-size:10px;padding:0 6px">${me.role}</span>` : myEmail}` : "";
+      side.innerHTML = myEmail ? `👤 ${me ? me.name + ` <span class="role ${(ROLES[me.role] || {}).cls || "r-view"}" style="font-size:10px;padding:0 6px">${me.role}</span>` : myEmail}${isViewer() ? ' <span class="ro-badge">👁️ عرض بس</span>' : ""}` : "";
       const current = [...document.querySelectorAll(".page")].find(x => !x.hidden);
       const name = current ? current.id.replace("page-", "") : "";
       const locked = document.getElementById("lockedMsg");
@@ -3106,7 +3133,7 @@
     function applyRolePages() {
       const role = document.getElementById("u_role").value;
       const pages = ROLES[role].pages;
-      document.querySelectorAll("#u_pages input").forEach(cb => { cb.checked = pages.includes(cb.value); cb.disabled = role === "مدير"; });
+      document.querySelectorAll("#u_pages input").forEach(cb => { cb.checked = pages.includes(cb.value); cb.disabled = role === "مدير" || role === "مشاهد"; });
     }
 
     function openUser(id) {
@@ -3121,7 +3148,7 @@
       document.getElementById("u_role").innerHTML = Object.keys(ROLES).map(r => `<option ${r === (u.role || "مشاهد") ? "selected" : ""}>${r}</option>`).join("");
       document.getElementById("u_pages").innerHTML = PAGES.map(pg => `<label><input type="checkbox" value="${pg.key}">${pg.label}</label>`).join("");
       applyRolePages();
-      if (id && u.role !== "مدير") document.querySelectorAll("#u_pages input").forEach(cb => cb.checked = (u.pages || []).includes(cb.value));
+      if (id && u.role !== "مدير" && u.role !== "مشاهد") document.querySelectorAll("#u_pages input").forEach(cb => cb.checked = (u.pages || []).includes(cb.value));
       document.getElementById("u_active").checked = id ? !!u.active : true;
       const mine = me && id === me.id;
       document.getElementById("u_role").disabled = mine;
@@ -3141,7 +3168,7 @@
       const row = {
         name: document.getElementById("u_name").value.trim(),
         role,
-        pages: role === "مدير" ? ROLES["مدير"].pages : [...document.querySelectorAll("#u_pages input:checked")].map(cb => cb.value),
+        pages: role === "مدير" || role === "مشاهد" ? ROLES[role].pages : [...document.querySelectorAll("#u_pages input:checked")].map(cb => cb.value),
         active: document.getElementById("u_active").checked
       };
       if (!row.pages.length) { msg.textContent = "⚠️ اختار صفحة واحدة على الأقل"; return; }
