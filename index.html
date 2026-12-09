@@ -1380,12 +1380,18 @@
     body { font-family: "Cairo", Tahoma, Arial, sans-serif; background: #f1f4f9; line-height: 1.45; }
     td, th, .nav, .chip, button, small, .badge { line-height: 1.4; }
     /* القايمة الجانبية */
-    #sidebar { background: linear-gradient(180deg, var(--navy), var(--navy2)); border-radius: 18px; box-shadow: 0 10px 30px rgba(15,39,68,.3); }
+    /* القايمة الجانبية: أزرق فاتح (شكل A اللي صاحب المشروع اختاره) */
+    #sidebar { background: linear-gradient(180deg, #3b82f6, #2563eb); border-radius: 18px; box-shadow: 0 10px 30px rgba(37,99,235,.3); }
+    #sidebar .nav { color: #eff6ff; }
+    #sidebar .nav .ni { background: rgba(255,255,255,.18); }
+    #sidebar .nav:hover { background: rgba(255,255,255,.15); color: white; }
+    #sidebar .nav-group, #sidebar .brand small, #sideUser { color: #dbeafe; }
+    #sidebar .brand, #sidebar .side-foot { border-color: rgba(255,255,255,.2); }
     .brand-logo { background: linear-gradient(135deg, var(--orange), var(--orange2)); box-shadow: 0 6px 16px rgba(234,88,12,.35); }
     .brand b { font-weight: 800; }
     .nav { font-weight: 600; border-radius: 12px; }
     .nav .ni { border-radius: 9px; }
-    .nav.active { background: rgba(255,255,255,.12); }
+    #sidebar .nav.active { background: white; color: #1d4ed8; box-shadow: 0 4px 12px rgba(15,23,42,.12); }
     .nav.active .ni { background: linear-gradient(135deg, var(--orange), var(--orange2)); }
     /* العناوين */
     h2 { color: var(--navy); font-weight: 800; border-right-width: 6px; border-right-color: var(--orange); border-radius: 0 3px 3px 0; }
