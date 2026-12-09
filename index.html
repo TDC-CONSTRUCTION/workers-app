@@ -6,6 +6,9 @@
   <title>سجل العمالة</title>
   <!-- تسطيب البرنامج على الجهاز (PWA) -->
   <link rel="manifest" href="manifest.webmanifest">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
   <meta name="theme-color" content="#1e3a5f">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -882,7 +885,7 @@
     body.ro [onclick*="impFile"], body.ro [onclick*="gmImportFile"], body.ro [onclick*="mealAll"], body.ro [onclick*="mealRoomToggle"], body.ro [onclick*="mealAllRooms"],
     body.ro #pfGroup select, body.ro .pf-sel, body.ro #page-settings .set-save { display: none !important; }
     body.ro #page-timesheet input[type=time], body.ro #page-timesheet .ts-ot, body.ro #page-meals input[type=checkbox], body.ro .mr-nm, body.ro .mr-big { pointer-events: none; opacity: .75; }
-    .pg-print { background: #eef1f5 !important; color: #1e3a5f !important; font-size: 16px !important; padding: 4px 10px !important; border-radius: 10px; vertical-align: middle; }
+    .pg-print { background: #eef1f5 !important; color: #1e3a5f !important; font-size: 16px !important; padding: 4px 10px !important; border-radius: 10px; vertical-align: middle; width: auto !important; display: inline-block !important; margin-inline-start: 6px; box-shadow: none !important; }
     .drv-hint { display: block; font-size: 12px; line-height: 1.6; margin-top: -4px; }
     #appToast { position: fixed; bottom: 18px; left: 50%; transform: translate(-50%, 140%); background: #166534; color: white; padding: 10px 18px; border-radius: 12px; font-weight: bold; z-index: 5000; box-shadow: 0 6px 20px rgba(0,0,0,.25); transition: transform .25s; max-width: calc(100vw - 32px); text-align: center; pointer-events: none; }
     #appToast.bad { background: #c0392b; }
@@ -1333,7 +1336,7 @@
     }
 
     button:hover {
-      background: #e08a1e;
+      filter: brightness(1.1);
     }
 
     /* كروت العمال والحضور والملف الشخصي */
@@ -1369,6 +1372,48 @@
       padding: 8px 12px;
       border-radius: 8px;
     }
+
+    /* ================= الشكل الجديد: كحلي مودرن (شكل 1) =================
+       طبقة فوق التصميم القديم: خط Cairo، وكروت بظلال ناعمة وأركان أدور، وزراير وخانات أنضف */
+    :root { --navy: #0f2744; --navy2: #13315a; --primary: #1d4ed8; --orange: #f59e0b; --orange2: #ea580c;
+      --card-shadow: 0 2px 6px rgba(15,23,42,.04), 0 10px 30px rgba(15,23,42,.06); --line: #e8edf5; }
+    body { font-family: "Cairo", Tahoma, Arial, sans-serif; background: #f1f4f9; line-height: 1.45; }
+    td, th, .nav, .chip, button, small, .badge { line-height: 1.4; }
+    /* القايمة الجانبية */
+    #sidebar { background: linear-gradient(180deg, var(--navy), var(--navy2)); border-radius: 18px; box-shadow: 0 10px 30px rgba(15,39,68,.3); }
+    .brand-logo { background: linear-gradient(135deg, var(--orange), var(--orange2)); box-shadow: 0 6px 16px rgba(234,88,12,.35); }
+    .brand b { font-weight: 800; }
+    .nav { font-weight: 600; border-radius: 12px; }
+    .nav .ni { border-radius: 9px; }
+    .nav.active { background: rgba(255,255,255,.12); }
+    .nav.active .ni { background: linear-gradient(135deg, var(--orange), var(--orange2)); }
+    /* العناوين */
+    h2 { color: var(--navy); font-weight: 800; border-right-width: 6px; border-right-color: var(--orange); border-radius: 0 3px 3px 0; }
+    /* الزراير */
+    button { border-radius: 12px; font-weight: 600; transition: transform .1s, filter .15s, box-shadow .15s; }
+    button:active { transform: translateY(1px); }
+    button:not([style*="background"]):not([class]) { background: var(--primary); box-shadow: 0 6px 14px rgba(29,78,216,.22); }
+    /* الخانات */
+    input, select, textarea { border-radius: 12px; border-color: #e2e8f0; font-family: inherit; }
+    input:not([type=checkbox]):not([type=radio]):not([type=file]), select { background-color: #f8fafc; }
+    input:focus, select:focus, textarea:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(29,78,216,.15); background-color: white; }
+    /* الفلاتر */
+    .chip { border-radius: 999px; font-weight: 600; border-color: #e2e8f0; }
+    .chip.on { background: var(--primary); border-color: var(--primary); box-shadow: 0 4px 10px rgba(29,78,216,.25); }
+    /* الكروت */
+    .stat, .dash-tile, .dash-box, .set-card, .pf-card, .res-panel, .dept-card, .tg-card, .gm-gcard,
+    #workersList > div, #tsList > div, #eqList > div, #carsList > div, #mealList > div, #archList > div { border-radius: 18px; box-shadow: var(--card-shadow); }
+    .stat b, .dash-tile .num, .dept-card .dn { font-weight: 800; }
+    .res-panel, .set-card, #workersList > div, #tsList > div, #eqList > div, #carsList > div { border: 1px solid var(--line); }
+    #profile .tsm-head, .tsm-head { background: linear-gradient(135deg, var(--navy), var(--navy2)); }
+    /* الجداول */
+    th { color: #64748b; font-weight: 700; font-size: 12px; border-bottom-color: #eef2f7; }
+    td { border-bottom-color: #eef2f7; }
+    tr:hover > td { background-color: #f8fafc; }
+    .badge { font-weight: 700; padding: 3px 10px; }
+    /* الموبايل */
+    @media (max-width: 800px) { #sidebar { border-radius: 16px; } }
+    @media print { body { font-family: "Cairo", Tahoma, Arial, sans-serif; } .stat, .pf-card, .dash-tile { box-shadow: none !important; } }
   </style>
     <script defer src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
       <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
