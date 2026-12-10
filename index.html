@@ -385,6 +385,22 @@
     .alert-row .at small { color: #64748b; font-size: 12px; }
     .alert-row .badge { white-space: nowrap; }
     .alerts-ok { color: #16a34a; padding: 6px 4px; }
+    /* 🧠 البرنامج لاحظ */
+    #dashSmart { background: white; border-radius: 12px; padding: 5px 20px 15px; margin-bottom: 15px; }
+    #dashSmart:empty { display: none; }
+    #dashSmart h3 { color: #1e40af; }
+    #dashSmart h3 small { color: #64748b; font-size: 12px; font-weight: 400; }
+    .sm-row { display: flex; align-items: center; gap: 10px; padding: 9px 10px; margin-bottom: 7px; border-radius: 12px; cursor: pointer; background: #f8fafc; border-right: 5px solid #cbd5e1; }
+    .sm-row:hover { filter: brightness(.97); }
+    .sm-row.r { background: #fef2f2; border-color: #dc2626; }
+    .sm-row.o { background: #fffbeb; border-color: #f59e0b; }
+    .sm-row.b { background: #eff6ff; border-color: #3b82f6; }
+    .sm-row .si { font-size: 20px; flex: none; }
+    .sm-row .st { flex: 1; min-width: 0; }
+    .sm-row .st b { display: block; color: #0f172a; font-size: 14px; }
+    .sm-row .st small { color: #64748b; font-size: 12px; }
+    .sm-row .sg { color: #1d4ed8; font-size: 12px; white-space: nowrap; }
+    @media (max-width: 700px) { .sm-row .sg { display: none; } }
     @media (max-width: 700px) {
       .dash-hero { padding: 14px 16px; }
       .dash-tiles { grid-template-columns: 1fr 1fr; gap: 8px; }
@@ -1224,6 +1240,8 @@
     .bed-hint:empty { display: none; }
     .bed-hint.ok { background: #f0fdf4; color: #166534; }
     .bed-hint.bad { background: #fef2f2; color: #991b1b; }
+    .magic-btn { background: linear-gradient(135deg, #8b5cf6, #6d28d9) !important; color: #fff !important; font-weight: 700; }
+    #magicHint, #addBedHint { grid-column: 1 / -1; }
           /* كروت الأرقام */
     #stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-bottom: 15px; }
     .stat { background: white; padding: 15px; border-radius: 12px; text-align: center; }
@@ -1513,8 +1531,8 @@
       <option>يمني</option>
       <option>فلبيني</option>
     </select>
-
-    
+    <input id="job" placeholder="المهنة">
+    <input id="sponsor" list="sponsorList" placeholder="الكفيل">
     <input id="room" placeholder="رقم الغرفة" oninput="addBedHint(true)">
         <select id="building" class="bld-select" onchange="addBedHint(true)">
       <option>السكن الأول</option>
@@ -1522,9 +1540,9 @@
       <option>السكن الثالث</option>
     </select>
     <input id="bedNo" type="number" placeholder="رقم السرير" oninput="addBedHint()">
+    <button type="button" class="magic-btn" onclick="magicBed()" title="البرنامج يختار أنسب سرير فاضي (نفس الكفيل والجنسية والمهنة)">🪄 اختار لي</button>
+    <span id="magicHint" class="bed-hint"></span>
     <span id="addBedHint" class="bed-hint"></span>
-    <input id="job" placeholder="المهنة">
-    <input id="sponsor" list="sponsorList" placeholder="الكفيل">
     <label>تاريخ القدوم <input id="arrival" type="date"></label>
     <select id="blanket">
       <option value="لا">لم يستلم بطانية</option>
@@ -1563,7 +1581,7 @@
         <h2>📊 لوحة التحكم</h2>
         <small id="dashToday"></small>
       </div>
-      <button onclick="refreshDashboard()">🔄 تحديث</button>
+      <button onclick="refreshDashboard(true)">🔄 تحديث</button>
     </div>
     <div class="dash-tiles">
       <div class="dash-tile t-blue" id="tile-stats" onclick="toggleDash('stats')">
@@ -1606,6 +1624,7 @@
       <h3 style="color:#1e40af">🚗 سيارات المشروع <button onclick="showPage('cars')">افتح الصفحة ←</button></h3>
       <div id="dashCars" class="dash-grid"></div>
     </div>
+    <div id="dashSmart"></div>
     <div id="dashAlerts"></div>
   </section>
   <section id="page-moves" class="page" hidden>
@@ -2657,6 +2676,7 @@
       renderIfOpen("timesheet", showTimesheet);
       renderIfOpen("meals", showMeals);
       renderDashDocs();
+      if (!document.getElementById("page-dashboard").hidden) loadSmartAlerts();
     }
 
     // السرعة: الصفحة المستخبية مش بتترسم مع كل حفظة، بتترسم لما تفتحها
@@ -2875,6 +2895,7 @@
       form.reset();
       showDupMsg("idNo", "idNoMsg", null);
       addBedHint();
+      magicReset();
             closeAdd();
       lastIqamaImage = "";
       document.getElementById("iqamaPreview").hidden = true;
@@ -3115,6 +3136,7 @@
         if (!ok) document.getElementById("box-" + t).hidden = true;
       });
       document.getElementById("dashAlerts").hidden = !pages.includes("moves") && !pages.includes("cars") && !pages.includes("residents");
+      document.getElementById("dashSmart").hidden = !["residents", "timesheet", "moves", "purchases", "maintenance", "meals"].some(p => pages.includes(p));
       const side = document.getElementById("sideUser");
       side.innerHTML = myEmail ? `👤 ${me ? me.name + ` <span class="role ${(ROLES[me.role] || {}).cls || "r-view"}" style="font-size:10px;padding:0 6px">${me.role}</span>` : myEmail}${isViewer() ? ' <span class="ro-badge">👁️ عرض بس</span>' : ""}` : "";
       const current = [...document.querySelectorAll(".page")].find(x => !x.hidden);
@@ -4916,6 +4938,58 @@
       if (st.free <= 0) { hint.className = "bed-hint bad"; hint.textContent = `⚠️ الوحدة ${r} مليانة (${st.ppl.length} من ${st.beds} سرير)`; return; }
       hint.className = "bed-hint ok";
       hint.textContent = `🟢 في الوحدة ${r}: ${st.free} سرير فاضي (${st.freeNums.join("، ")})`;
+    }
+
+    // ===== 🪄 اختار لي: أنسب سرير فاضي للساكن الجديد =====
+    // الدرجة: كل واحد في الوحدة من نفس الكفيل +3، ونفس الجنسية +2، ونفس المهنة +1.
+    // الوحدة اللي فيها ناس أحسن من فتح وحدة فاضية، ولو اتعادلوا الأقل زحمة الأول.
+    const bedKey = v => String(v || "").trim().toLowerCase();
+    function bestBeds(p) {
+      const sp = bedKey(p.sponsor), co = bedKey(p.country), jb = bedKey(p.job);
+      return freeBedsAll().map(x => {
+        const n = f => x.ppl.filter(f).length;
+        const s = sp ? n(w => bedKey(w.sponsor) === sp) : 0;
+        const c = co ? n(w => bedKey(w.country) === co) : 0;
+        const j = jb ? n(w => bedKey(w.job) === jb) : 0;
+        const score = 3 * s + 2 * c + j + (x.ppl.length ? 2 : 0) + x.free / x.beds;
+        const why = [];
+        if (s) why.push(`🏢 ${s} من نفس الكفيل`);
+        if (c) why.push(`🌍 ${c} ${p.country}`);
+        if (j) why.push(`🔨 ${j} ${p.job}`);
+        why.push(x.ppl.length ? `🛏️ ${x.ppl.length} من ${x.beds}` : `🆕 وحدة فاضية (${x.beds} سرير)`);
+        return { building: x.building, room: x.room, bed: x.freeNums[0] || "", score, why: why.join(" · ") };
+      }).sort((a, b) => b.score - a.score || a.building.localeCompare(b.building) || a.room.localeCompare(b.room, "en", { numeric: true }));
+    }
+    let magicList = null, magicI = 0, magicFor = "";
+    function magicBed() {
+      const v = id => document.getElementById(id).value;
+      const p = { country: v("country"), job: v("job").trim(), sponsor: v("sponsor").trim() };
+      const sig = JSON.stringify(p) + "|" + workers.length + "|" + Object.keys(roomsInfo).length;
+      if (sig !== magicFor || !magicList) { magicList = bestBeds(p).slice(0, 5); magicI = 0; magicFor = sig; }
+      const hint = document.getElementById("magicHint");
+      if (!magicList.length) {
+        hint.className = "bed-hint bad";
+        hint.textContent = "⚠️ مفيش أسرّة فاضية في الوحدات اللي متسجّل عدد أسرّتها.";
+        return;
+      }
+      const s = magicList[magicI % magicList.length];
+      const bSel = document.getElementById("building");
+      if (![...bSel.options].some(o => o.value === s.building)) bSel.add(new Option(s.building, s.building));
+      bSel.value = s.building;
+      document.getElementById("room").value = s.room;
+      document.getElementById("bedNo").value = s.bed;
+      addBedHint();
+      const k = magicI % magicList.length + 1;
+      magicI++;
+      hint.className = "bed-hint ok";
+      hint.innerHTML = `🪄 اقتراح ${k} من ${magicList.length}: <b>🚪 <bdi dir="ltr">${gmEsc(s.room)}</bdi> · ${gmEsc(s.building)}</b>${s.bed ? " · سرير " + s.bed : ""}<br>${gmEsc(s.why)}` +
+        (magicList.length > 1 ? ` · <small>دوس تاني للاقتراح اللي بعده</small>` : "") +
+        (!p.country && !p.sponsor && !p.job ? `<br><small>💡 اكتب الجنسية والمهنة والكفيل الأول عشان الاقتراح يبقى أدق</small>` : "");
+    }
+    function magicReset() {
+      magicList = null;
+      const h = document.getElementById("magicHint");
+      if (h) { h.textContent = ""; h.className = "bed-hint"; }
     }
 
     function roomTags(room) {
@@ -8933,12 +9007,13 @@
     }
 
     // ===== لوحة التحكم =====
-    function refreshDashboard() {
+    function refreshDashboard(force) {
       document.getElementById("dashToday").textContent = new Date().toLocaleDateString("ar-EG", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
       showStats();
       loadDashMeals();
       loadDashAtt();
       renderDashDocs();
+      loadSmartAlerts(force);
     }
 
     function dashOpenTs(filter) {
@@ -9022,6 +9097,156 @@
               ${expiryBadge(it.date)}
             </div>`).join("")
           : '<p class="alerts-ok">✅ مفيش مستندات منتهية أو قربت تخلص</p>');
+    }
+
+    // ===== 🧠 البرنامج لاحظ: تنبيهات ذكية =====
+    // الأرقام اللي بتطلّع التنبيه
+    const SMART = { absDays: 3, dieselPct: 50, dieselMin: 50, spendPct: 50, spendMin: 500, mntDays: 7 };
+    const isoShift = (iso, n) => { const d = new Date(iso + "T12:00:00"); d.setDate(d.getDate() + n); return d.toLocaleDateString("en-CA"); };
+    const dayName = iso => new Date(iso + "T12:00:00").toLocaleDateString("ar-EG", { weekday: "long", day: "numeric", month: "long" });
+    // بيتحسب مرة كل 5 دقايق بس (عشان النت البطيء)، و«🔄 تحديث» بيعيده على طول
+    let smartBusy = false, smartAt = 0;
+    async function loadSmartAlerts(force) {
+      const box = document.getElementById("dashSmart");
+      if (!box || box.hidden || smartBusy || !workers.length) return;
+      if (!force && smartAt && Date.now() - smartAt < 5 * 60000) return;
+      smartBusy = true;
+      try { box.innerHTML = smartHtml(await smartCollect()); smartAt = Date.now(); }
+      catch (e) { console.warn("smart alerts", e); }
+      finally { smartBusy = false; }
+    }
+    async function smartCollect() {
+      const today = todayIso(), out = [];
+      const add = (lvl, icon, title, sub, go, label) => out.push({ lvl, icon, title, sub, go, label });
+      const jobs = [];
+
+      // 🚫 غياب متكرر: غايب كام يوم ورا بعض لحد امبارح (الجمعة ماتتحسبش، واليوم اللي محدش اتسجّل فيه ماتتحسبش)
+      if (canOpen("timesheet")) jobs.push((async () => {
+        const days = Array.from({ length: 7 }, (_, i) => isoShift(today, -(i + 1)));
+        const { data, error } = await fetchAll(() => db.from("timesheet").select("worker_id,work_date").not("time_in", "is", null)
+          .gte("work_date", days[days.length - 1]).lte("work_date", days[0]).order("work_date").order("worker_id"));
+        if (error) return;
+        const pres = new Set(data.map(r => r.worker_id + "|" + r.work_date));
+        const used = new Set(data.map(r => r.work_date));
+        const list = [];
+        workers.forEach(w => {
+          let n = 0, from = "";
+          for (const d of days) {
+            if (!used.has(d)) continue;
+            if (pres.has(w.id + "|" + d)) break;
+            if (!absentDuty(w, d)) { if (onDuty(w, d)) continue; break; }
+            if (isFriday(d)) continue;
+            n++; from = d;
+          }
+          if (n >= SMART.absDays) list.push({ w, n, from });
+        });
+        list.sort((a, b) => b.n - a.n);
+        list.slice(0, 6).forEach(({ w, n, from }) => add("r", "🚫", `${w.name} غايب ${n} أيام ورا بعض${n >= 6 ? " أو أكتر" : ""}`,
+          `من ${dayName(from)}${w.room ? " · غرفة " + w.room : ""}${w.building ? " · " + w.building : ""}`, `openTsMonth(${w.id})`, "افتح الكشف"));
+        if (list.length > 6) add("r", "🚫", `وكمان ${list.length - 6} غايبين ${SMART.absDays} أيام أو أكتر`, "", "dashOpenTs('absent')", "افتح التايم شيت");
+      })());
+
+      // 🛏️ وحدة فيها ساكنين أكتر من أسرّتها
+      if (canOpen("residents")) buildingList().forEach(b => buildingRooms(b).forEach(r => {
+        const st = bedState(b, r);
+        if (st.free < 0) add("r", "🛏️", `الوحدة ${r} فيها ${st.ppl.length} ساكن و${st.beds} أسرّة بس`, `${b} · ${-st.free} زيادة`,
+          `showPage('residents'); openFreeRoom('${gmEsc(b)}', '${gmEsc(r)}')`, "افتح الوحدة");
+      }));
+
+      // ⛽ ديزل معدة آخر 7 أيام أكتر من متوسط أسبوعها في الـ 4 أسابيع اللي قبلها
+      if (canOpen("moves")) jobs.push((async () => {
+        const from = isoShift(today, -34), cut = isoShift(today, -6);
+        const { data, error } = await fetchAll(() => db.from("equipment_log").select("equipment_id,log_date,qty").eq("kind", "diesel")
+          .gte("log_date", from).lte("log_date", today).order("log_date").order("id"));
+        if (error) return;
+        const m = {};
+        data.forEach(r => {
+          const x = m[r.equipment_id] = m[r.equipment_id] || { now: 0, before: 0, n: 0 };
+          if (r.log_date >= cut) x.now += Number(r.qty) || 0; else { x.before += Number(r.qty) || 0; x.n++; }
+        });
+        Object.entries(m).forEach(([id, x]) => {
+          const avg = x.before / 4, e = equipment.find(q => q.id === Number(id));
+          if (!e || x.n < 3 || !avg) return;
+          const pct = Math.round((x.now - avg) / avg * 100);
+          if (pct >= SMART.dieselPct && x.now - avg >= SMART.dieselMin)
+            add("o", "⛽", `${e.name}: ديزل آخر 7 أيام ${Math.round(x.now)} لتر`, `متوسطها ${Math.round(avg)} لتر في الأسبوع · زيادة ${pct}%`, `showEqProfile(${e.id})`, "حساب الشهر");
+        });
+      })());
+
+      // 💸 مصروف قسم الشهر ده أكتر من متوسط آخر 3 شهور
+      if (canOpen("purchases")) jobs.push((async () => {
+        const ym = today.slice(0, 7), months = [1, 2, 3].map(i => { const d = new Date(Number(ym.slice(0, 4)), Number(ym.slice(5)) - 1 - i, 1); return d.toLocaleDateString("en-CA").slice(0, 7); });
+        const { data, error } = await fetchAll(() => db.from("purchases").select("entry_date,department,amount").eq("kind", "out")
+          .gte("entry_date", months[2] + "-01").lte("entry_date", today).order("entry_date").order("id"));
+        if (error) return;
+        const m = {};
+        data.forEach(r => {
+          const d = (r.department || "").trim() || "بدون قسم", k = r.entry_date.slice(0, 7);
+          m[d] = m[d] || {}; m[d][k] = (m[d][k] || 0) + (Number(r.amount) || 0);
+        });
+        Object.entries(m).forEach(([d, x]) => {
+          const prev = months.map(k => x[k] || 0).filter(v => v > 0), now = x[ym] || 0;
+          if (prev.length < 2) return;
+          const avg = prev.reduce((a, b) => a + b, 0) / prev.length, pct = Math.round((now - avg) / avg * 100);
+          if (pct >= SMART.spendPct && now - avg >= SMART.spendMin)
+            add("o", "💸", `قسم ${d} صرف ${money(now)} الشهر ده`, `متوسط آخر ${prev.length} شهور ${money(avg)} · زيادة ${pct}%`,
+              `puTab = 'out'; puDept = '${gmEsc(d === "بدون قسم" ? "" : d)}'; showPage('purchases')`, "المشتريات");
+        });
+      })());
+
+      // 🔧 عطل صيانة مفتوح من أكتر من 7 أيام
+      if (canOpen("maintenance") || canOpen("residents")) jobs.push((async () => {
+        const { data, error } = await db.from("maintenance").select("id,building,room,category,status,priority,opened_at").neq("status", "done").order("opened_at");
+        if (error) return;
+        data.map(r => ({ r, d: mntDays(r.opened_at) })).filter(x => x.d > SMART.mntDays).forEach(({ r, d }) => {
+          const c = mntCatOf(r.category), s = MNT_ST[r.status] || MNT_ST.new;
+          add("b", c.i || "🔧", `${c.n} في ${r.room || "-"} مفتوح من ${d} ${d <= 10 ? "أيام" : "يوم"}${r.priority === "urgent" ? " 🔥" : ""}`, `${r.building || ""} · ${s.i} ${s.l}`,
+            `smartGoMnt(${r.id})`, "الصيانة");
+        });
+      })());
+
+      // 🍳 مجموعة فطار متسجّل لها عدد أكبر من اللي حضروا منها امبارح
+      if (canOpen("meals") && canOpen("timesheet")) jobs.push((async () => {
+        let d = isoShift(today, -1);
+        if (isFriday(d)) d = isoShift(d, -1);
+        const [g, mm, gm, ts] = await Promise.all([
+          db.from("meal_groups").select("id,name"),
+          fetchAll(() => db.from("meal_group_members").select("group_id,worker_id").order("id")),
+          db.from("group_meals").select("group_id,people").eq("meal_date", d),
+          fetchAll(() => db.from("timesheet").select("worker_id").eq("work_date", d).not("time_in", "is", null).order("worker_id"))
+        ]);
+        if (g.error || mm.error || gm.error || ts.error || !ts.data.length) return;
+        const pres = new Set(ts.data.map(r => r.worker_id));
+        gm.data.forEach(r => {
+          const mem = mm.data.filter(x => x.group_id === r.group_id), grp = g.data.find(x => x.id === r.group_id);
+          const linked = mem.filter(x => x.worker_id), here = linked.filter(x => pres.has(x.worker_id)).length;
+          const max = here + mem.length - linked.length, ppl = Number(r.people) || 0;
+          if (!grp || !linked.length || ppl <= max) return;
+          add("b", "🍳", `مجموعة ${grp.name}: متسجّل ${ppl} فطار، والحاضرين ${here}${max > here ? " (+" + (max - here) + " مش ساكنين)" : ""}`,
+            dayName(d), `smartGoGm(${grp.id})`, "فطار المجموعات");
+        });
+      })());
+
+      await Promise.all(jobs);
+      const ord = { r: 0, o: 1, b: 2 };
+      return out.sort((a, b) => ord[a.lvl] - ord[b.lvl]);
+    }
+    function smartHtml(list) {
+      return `<h3>🧠 البرنامج لاحظ ${list.length ? `<span class="badge warn">${list.length}</span>` : ""} <small>الأحمر الأول</small></h3>` +
+        (list.length ? list.map(x => `<div class="sm-row ${x.lvl}" onclick="${x.go}">
+            <span class="si">${x.icon}</span>
+            <span class="st"><b>${gmEsc(x.title)}</b>${x.sub ? `<small>${gmEsc(x.sub)}</small>` : ""}</span>
+            <span class="sg">${x.label} ←</span>
+          </div>`).join("") : '<p class="alerts-ok">✅ كله تمام، مفيش حاجة غريبة</p>');
+    }
+    async function smartGoMnt(id) { showPage("maintenance"); await loadMnt(); openMnt(id); }
+    async function smartGoGm(id) {
+      showPage("meals");
+      setMealTab("groups");
+      const mi = document.getElementById("gmMonth");
+      if (mi.value !== todayIso().slice(0, 7)) { mi.value = todayIso().slice(0, 7); }
+      await loadGroupMeals();
+      showGroup(id);
     }
 
     function eqFilterTo(f) { eqFilter = f; showEquipment(); }
