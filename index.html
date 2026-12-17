@@ -2794,6 +2794,8 @@
       let keyOf, labelOf;
       if (names.filter(r => roomFloor(r) != null).length >= half) {
         keyOf = roomFloor; labelOf = floorName;
+      } else if (names.filter(r => roomLetter(r) != null).length >= half) {
+        keyOf = roomLetter; labelOf = letterFloorName;
       } else if (names.filter(r => roomPrefix(r) != null).length >= half) {
         keyOf = roomPrefix; labelOf = k => k;
       } else return null;
@@ -2801,6 +2803,16 @@
       names.forEach((r, i) => { const k = keyOf(r); (map.get(k) || map.set(k, []).get(k)).push(i); });
       return [...map.keys()].sort((a, b) => a == null ? 1 : b == null ? -1 : String(a).localeCompare(String(b), "en", { numeric: true }))
         .map(k => ({ label: k == null ? "غرف تانية" : labelOf(k), idx: map.get(k) }));
+    }
+    // السكن الثاني: الحرف في الآخر هو الدور: 101A ← A (الأرضي)، 114E ← E (الرابع)
+    function roomLetter(r) {
+      const m = String(r || "").trim().toUpperCase().match(/^\d+([A-Z])$/);
+      return m ? m[1] : null;
+    }
+    function letterFloorName(k) {
+      const names = ["الدور الأرضي", "الدور الأول", "الدور التاني", "الدور التالت", "الدور الرابع", "الدور الخامس", "الدور السادس"];
+      const i = k.charCodeAt(0) - 65;
+      return (names[i] || "الدور " + k) + " (" + k + ")";
     }
     // اللي قبل الشرطة: 1-1 ← 1، B2-3 ← B2
     function roomPrefix(r) {
