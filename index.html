@@ -1217,6 +1217,18 @@
     .room .occ.over { background: #fee2e2; color: #991b1b; }
     .room .occ.unk { background: #f1f5f9; color: #94a3b8; font-weight: normal; }
     .room.empty b { color: #16a34a; }
+    /* الغرف بالأدوار */
+    .floor-h { grid-column: 1 / -1; font-weight: 800; color: #1e3a8a; font-size: 15px; margin: 8px 0 0; }
+    .floor-h:first-child { margin-top: 0; }
+    .floor-h small { font-weight: 400; color: #64748b; font-size: 12px; margin-right: 6px; }
+    .room.fl { padding: 8px 4px; border-radius: 12px; }
+    .room.fl b { font-size: 17px; }
+    .room.fl span { display: block; font-size: 13px; font-weight: 700; }
+    .room.fl.full { background: #fef2f2; border-color: #fecaca; } .room.fl.full b, .room.fl.full span { color: #b91c1c; }
+    .room.fl.free { background: #fffbeb; border-color: #fcd34d; } .room.fl.free b, .room.fl.free span { color: #b45309; }
+    .room.fl.over { background: #fee2e2; border-color: #dc2626; } .room.fl.over b, .room.fl.over span { color: #7f1d1d; }
+    .room.fl.unk { background: #f8fafc; } .room.fl.unk span { color: #94a3b8; }
+    .room.fl:hover, .room.fl.active { border-color: #1d4ed8; box-shadow: 0 0 0 2px #bfdbfe; }
     .beds-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 0 0 10px; font-size: 13px; color: #475569; }
     .beds-bar button { font-size: 13px; padding: 6px 12px; background: #eff6ff; color: #1e40af; }
     .beds-bar button:hover { background: #e08a1e; color: white; }
@@ -2751,12 +2763,40 @@
         `<div class="beds-bar">🛏️ <b style="color:#166534">${free}</b> سرير فاضي${over ? ` · <b style="color:#c0392b">${over}</b> وحدة فيها زيادة` : ""}${unknown ? ` · ${unknown} وحدة مش متسجّل أسرّتها` : ""}
           ${canOpen("residents") ? `<button onclick="setBedsForBuilding()">🛏️ حدد عدد الأسرّة${unknown ? " للوحدات الناقصة" : " لكل الوحدات"}</button>` : ""}</div>`;
 
+      // لو الغرف بأرقام زي 101 و305: نقسّمها بالأدوار (أول رقم = الدور، و1 = الأرضي)
+      const fl = names.map(roomFloor);
+      if (fl.filter(f => f != null).length >= names.length / 2) {
+        const keys = [...new Set(fl.map(f => f == null ? 999 : f))].sort((a, b) => a - b);
+        grid.innerHTML = keys.map(k => {
+          const idx = names.map((_, i) => i).filter(i => (fl[i] == null ? 999 : fl[i]) === k);
+          const fFree = idx.reduce((t, i) => t + Math.max(0, sts[i].free || 0), 0);
+          return `<div class="floor-h">🏢 ${k === 999 ? "غرف تانية" : floorName(k)} <small>${idx.length} غرفة${fFree ? ` · 🟡 ${fFree} سرير فاضي` : " · مليان"}</small></div>` +
+            idx.map(i => {
+              const st = sts[i], r = names[i];
+              const cls = st.beds == null ? "unk" : st.free < 0 ? "over" : st.free > 0 ? "free" : "full";
+              return `<div class="room fl ${cls} ${roomKey(currentBuilding, r) === roomKey(currentBuilding, activeRoom) ? "active" : ""}" onclick="openRoom('${r}')"
+                title="${st.ppl.length} ساكن${st.beds != null ? " من " + st.beds + " سرير" : ""} ${roomTags(r)}"><b>${r}</b><span>${st.ppl.length}/${st.beds ?? "؟"}</span></div>`;
+            }).join("");
+        }).join("");
+        return;
+      }
+
       grid.innerHTML = names.map((r, i) => `
         <div class="room ${roomKey(currentBuilding, r) === roomKey(currentBuilding, activeRoom) ? "active" : ""} ${sts[i].ppl.length ? "" : "empty"}" onclick="openRoom('${r}')">
           <b>${r}</b><small>${sts[i].ppl.length} ساكن</small>
           ${occBadge(sts[i])}
           <small class="tags">${roomTags(r)}</small>
           </div>`).join("");
+    }
+
+    // الدور من رقم الغرفة: 101 ← 1 (الأرضي)، 305 ← 3 (التالت)
+    function roomFloor(r) {
+      const m = String(r || "").trim().match(/^(\d{1,2})\d{2}$/);
+      return m ? Number(m[1]) : null;
+    }
+    function floorName(n) {
+      const names = { 1: "الدور الأرضي", 2: "الدور التاني", 3: "الدور التالت", 4: "الدور الرابع", 5: "الدور الخامس", 6: "الدور السادس", 7: "الدور السابع", 8: "الدور التامن", 9: "الدور التاسع", 10: "الدور العاشر" };
+      return names[n] || "الدور " + n;
     }
 
     function openRoom(room) {
