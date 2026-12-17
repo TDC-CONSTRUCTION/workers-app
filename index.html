@@ -2763,19 +2763,18 @@
         `<div class="beds-bar">🛏️ <b style="color:#166534">${free}</b> سرير فاضي${over ? ` · <b style="color:#c0392b">${over}</b> وحدة فيها زيادة` : ""}${unknown ? ` · ${unknown} وحدة مش متسجّل أسرّتها` : ""}
           ${canOpen("residents") ? `<button onclick="setBedsForBuilding()">🛏️ حدد عدد الأسرّة${unknown ? " للوحدات الناقصة" : " لكل الوحدات"}</button>` : ""}</div>`;
 
-      // لو الغرف بأرقام زي 101 و305: نقسّمها بالأدوار (أول رقم = الدور، و1 = الأرضي)
-      const fl = names.map(roomFloor);
-      if (fl.filter(f => f != null).length >= names.length / 2) {
-        const keys = [...new Set(fl.map(f => f == null ? 999 : f))].sort((a, b) => a - b);
-        grid.innerHTML = keys.map(k => {
-          const idx = names.map((_, i) => i).filter(i => (fl[i] == null ? 999 : fl[i]) === k);
+      // نقسّم الغرف مجموعات: بالأدوار لو أرقامها زي 101 و305 (أول رقم = الدور، و1 = الأرضي)،
+      // أو باللي قبل الشرطة لو زي 1-1 و B2-3 (كل واحد مجموعة)
+      const groups = roomGroups(names);
+      if (groups) {
+        grid.innerHTML = groups.map(({ label, idx }) => {
           const fFree = idx.reduce((t, i) => t + Math.max(0, sts[i].free || 0), 0);
-          return `<div class="floor-h">🏢 ${k === 999 ? "غرف تانية" : floorName(k)} <small>${idx.length} غرفة${fFree ? ` · 🟡 ${fFree} سرير فاضي` : " · مليان"}</small></div>` +
+          return `<div class="floor-h">🏢 <bdi>${gmEsc(label)}</bdi> <small>· ${idx.length} غرفة${fFree ? ` · 🟡 ${fFree} سرير فاضي` : idx.some(i => sts[i].beds != null) ? " · مليان" : ""}</small></div>` +
             idx.map(i => {
               const st = sts[i], r = names[i];
               const cls = st.beds == null ? "unk" : st.free < 0 ? "over" : st.free > 0 ? "free" : "full";
               return `<div class="room fl ${cls} ${roomKey(currentBuilding, r) === roomKey(currentBuilding, activeRoom) ? "active" : ""}" onclick="openRoom('${r}')"
-                title="${st.ppl.length} ساكن${st.beds != null ? " من " + st.beds + " سرير" : ""} ${roomTags(r)}"><b>${r}</b><span>${st.ppl.length}/${st.beds ?? "؟"}</span></div>`;
+                title="${st.ppl.length} ساكن${st.beds != null ? " من " + st.beds + " سرير" : ""} ${roomTags(r)}"><b dir="ltr">${r}</b><span>${st.ppl.length}/${st.beds ?? "؟"}</span></div>`;
             }).join("");
         }).join("");
         return;
@@ -2789,6 +2788,25 @@
           </div>`).join("");
     }
 
+    // مجموعات الغرف في السكن، أو null لو مفيش شكل واضح
+    function roomGroups(names) {
+      const half = names.length / 2;
+      let keyOf, labelOf;
+      if (names.filter(r => roomFloor(r) != null).length >= half) {
+        keyOf = roomFloor; labelOf = floorName;
+      } else if (names.filter(r => roomPrefix(r) != null).length >= half) {
+        keyOf = roomPrefix; labelOf = k => k;
+      } else return null;
+      const map = new Map();
+      names.forEach((r, i) => { const k = keyOf(r); (map.get(k) || map.set(k, []).get(k)).push(i); });
+      return [...map.keys()].sort((a, b) => a == null ? 1 : b == null ? -1 : String(a).localeCompare(String(b), "en", { numeric: true }))
+        .map(k => ({ label: k == null ? "غرف تانية" : labelOf(k), idx: map.get(k) }));
+    }
+    // اللي قبل الشرطة: 1-1 ← 1، B2-3 ← B2
+    function roomPrefix(r) {
+      const m = String(r || "").trim().toUpperCase().match(/^([A-Z0-9]+)-[A-Z0-9]+$/);
+      return m ? m[1] : null;
+    }
     // الدور من رقم الغرفة: 101 ← 1 (الأرضي)، 305 ← 3 (التالت)
     function roomFloor(r) {
       const m = String(r || "").trim().match(/^(\d{1,2})\d{2}$/);
