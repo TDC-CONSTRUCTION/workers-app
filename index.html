@@ -1237,6 +1237,7 @@
     .eqs-card { --c: #16a34a; --cb: #dcfce7; background: #fff; border: 1px solid #e5e7eb; border-right: 3px solid var(--c); border-radius: 10px; min-width: 0; }
     .eqs-card.s-warn { --c: #eab308; --cb: #fef3c7; } .eqs-card.s-bad { --c: #dc2626; --cb: #fee2e2; }
     .eqs-card.is-open { grid-column: 1 / -1; }
+    #eq_plate_wrap[hidden] { display: none !important; }
     #eqList > div.eqs-group, #eqList > div.eqs-empty { background: transparent; padding: 0; border: 0; box-shadow: none; border-radius: 0; overflow: visible; }
     #eqList > div.eqs-empty { background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 16px; }
     .eqs-top { padding: 12px 14px; cursor: pointer; display: flex; gap: 10px; align-items: flex-start; }
@@ -1703,7 +1704,7 @@
     <div id="eqStats" class="eqs-stats"></div>
     <div id="eqNote"></div>
     <div id="eqBar" class="res-panel eqs-bar">
-      <input id="eqSearch" placeholder="ابحث برقم المعدة أو السواق أو أي رقم" oninput="showEquipment()">
+      <input id="eqSearch" placeholder="ابحث برقم المعدة أو السواق أو اللوحة" oninput="showEquipment()">
       <select id="eqKindSel" onchange="eqKindFilter = this.value; showEquipment()"></select>
       <select id="eqCompSel" onchange="eqCompanyFilter = this.value; showEquipment()"></select>
       <b id="eqCount"></b>
@@ -1754,6 +1755,7 @@
           <div class="kind-pick" id="eqKindPick"></div>
         </div>
         <label>القسم <select id="eq_dept"></select></label>
+        <label id="eq_plate_wrap">رقم اللوحة <input id="eq_plate" placeholder="مثلًا: أ ب ج 1234" dir="auto"></label>
         <label>الشركة <select id="eq_company" onchange="document.getElementById('eq_company_new').hidden = this.value !== '__new'"></select></label>
         <input id="eq_company_new" placeholder="اسم الشركة الجديدة" hidden>
         <label>السائق <input id="eq_driver" list="driverOptions" placeholder="اكتب اسم السواق أو رقم إقامته واختاره من القايمة" oninput="eqLicCheck(); drvHint('eq')" onchange="pickDriver('eq')"></label>
@@ -4500,6 +4502,7 @@
                 ${pfInfo("القسم", e.department ? `<a class="pf-driver" onclick="closeProfile(); showPage('moves'); openDept('${gmEsc(e.department)}')">${deptOf(e.department).icon} ${gmEsc(e.department)}</a>` : "")}
                 ${pfInfo("السائق", driverHtml(e.driver, e.iqama_no))}
                 ${pfInfo("الشركة", e.company ? "🏢 " + gmEsc(e.company) : "")}
+                ${pfInfo("رقم اللوحة", e.plate_no ? `<span class="eq-num" dir="auto">${gmEsc(e.plate_no)}</span>` : "")}
                 ${nums.map(d => pfInfo("رقم " + d.label, e[eqField(d)] ? `<span class="eq-num">${e[eqField(d)]}</span>` : "")).join("")}
                 ${pfInfo("المرفقات", files ? files + " ملف" : "مفيش")}
               </div>
@@ -6631,6 +6634,8 @@
     let eqKindFilter = "all";
     let eqCompanyFilter = "all";   // all — "-" بدون شركة — أو اسم الشركة
     const hasCompanyCol = () => !equipment.length || "company" in equipment[0];
+    // رقم اللوحة: لازم سطر SQL الأول (plate_no). لو العمود مش موجود الخانة بتستخبى والحفظ مابيبعتهاش
+    const hasPlateCol = () => equipment.length > 0 && "plate_no" in equipment[0];
     // الشركات: اللي في الإعدادات + أي شركة متسجّلة على معدة
     function eqCompanyList() {
       const base = (settings.eqCompanies || []).slice();
@@ -6859,7 +6864,7 @@
         .filter(e => eqKindFilter === "all" || eqKind(e).key === eqKindFilter)
         .filter(e => eqCompanyFilter === "all" || (eqCompanyFilter === "-" ? !(e.company || "").trim() : (e.company || "").trim() === eqCompanyFilter))
         .filter(e => eqFilter === "all" || (eqFilter === "dup" ? dupIds.has(e.id) : eqFilter === "nodrv" ? noDrv(e) : eqState(e) === eqFilter))
-        .filter(e => !q || searchNorm([e.name, e.driver, normIqama(e.iqama_no), e.license_no, e.operator_no, e.company].join(" ")).includes(searchNorm(q)));
+        .filter(e => !q || searchNorm([e.name, e.driver, normIqama(e.iqama_no), e.license_no, e.operator_no, e.company, e.plate_no].join(" ")).includes(searchNorm(q)));
       const rc = f => pre.filter(e => eqRegState(e) === f).length;
       const card = (f, cls, n, label) => `<button class="eqs-stat ${cls} ${eqRegFilter === f ? "on" : ""}" onclick="setEqRegFilter('${f}')"><span>${label}</span><b>${n}</b></button>`;
       document.getElementById("eqStats").innerHTML =
@@ -6916,6 +6921,7 @@
           <div class="eqs-rows">
             ${row("السواق", e.driver ? gmEsc(e.driver) : "")}
             ${row("رقم الإقامة", e.iqama_no ? `<span dir="ltr">${gmEsc(e.iqama_no)}</span>` : "")}
+            ${row("اللوحة", e.plate_no ? `<span dir="auto">${gmEsc(e.plate_no)}</span>` : "")}
             ${row("رقم الرخصة", e.license_no ? `<span dir="ltr">${gmEsc(e.license_no)}</span>${dupIdsCache().has(e.id) ? ' <span class="badge bad">⛔ متكرر</span>' : ""}` : "")}
             ${row("الشركة", e.company ? gmEsc(e.company) : "")}
             ${row("الاستمارة", reg)}
@@ -6951,6 +6957,8 @@
       const csel = document.getElementById("eq_company");
       csel.innerHTML = '<option value="">— اختار الشركة —</option>' + eqCompanyList().map(c => `<option value="${gmEsc(c)}">🏢 ${gmEsc(c)}</option>`).join("") + '<option value="__new">➕ شركة تانية...</option>';
       csel.value = e.company || (editingEqId ? "" : (eqCompanyFilter !== "all" && eqCompanyFilter !== "-" ? eqCompanyFilter : ""));
+      document.getElementById("eq_plate").value = e.plate_no || "";
+      document.getElementById("eq_plate_wrap").hidden = !hasPlateCol();
       document.getElementById("eq_company_new").value = "";
       document.getElementById("eq_company_new").hidden = true;
       fillDriverOptions();
@@ -7195,6 +7203,7 @@
         kind: eqKindSel
       };
       if (hasDeptCol()) row.department = document.getElementById("eq_dept").value || null;
+      if (hasPlateCol()) row.plate_no = document.getElementById("eq_plate").value.trim() || null;
       if (hasCompanyCol()) {
         const cv = document.getElementById("eq_company").value;
         row.company = (cv === "__new" ? document.getElementById("eq_company_new").value.trim() : cv) || null;
@@ -7263,7 +7272,7 @@
     function exportEquipment() {
       if (equipment.length === 0) { alert("مفيش بيانات للتصدير"); return; }
       const rows = equipment.map(function (e, i) {
-        const r = { "#": i + 1, "المعدة": e.name, "الشركة": e.company || "", "السائق": e.driver || "" };
+        const r = { "#": i + 1, "المعدة": e.name, "رقم اللوحة": e.plate_no || "", "الشركة": e.company || "", "السائق": e.driver || "" };
         EQ_DOCS.forEach(d => r[d.label] = e[eqField(d)] || "");
         r["مرفقات أخرى"] = (e.other_files || []).length;
         r["النوع"] = eqKind(e).label;
