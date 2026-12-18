@@ -1217,6 +1217,50 @@
     .room .occ.over { background: #fee2e2; color: #991b1b; }
     .room .occ.unk { background: #f1f5f9; color: #94a3b8; font-weight: normal; }
     .room.empty b { color: #16a34a; }
+    /* المعدات: شكل بسيط */
+    .eqs-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 10px; }
+    .eqs-stat { all: unset; box-sizing: border-box; cursor: pointer; background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 10px 14px; text-align: right; }
+    .eqs-stat b { display: block; font-size: 24px; color: #111827; margin-top: 2px; }
+    .eqs-stat span { display: block; font-size: 12px; color: #6b7280; }
+    .eqs-stat.g b { color: #15803d; } .eqs-stat.y b { color: #b45309; } .eqs-stat.r b { color: #b91c1c; }
+    .eqs-stat.on { border-color: #6b7280; box-shadow: inset 0 0 0 1px #6b7280; }
+    .eqs-bar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; background: transparent !important; border: 0; box-shadow: none !important; padding: 0 !important; margin-bottom: 4px; }
+    .eqs-bar input, .eqs-bar select { border: 1px solid #e5e7eb; border-radius: 10px; background: #fff; }
+    .eqs-bar > button { font-size: 13px; padding: 8px 12px; white-space: nowrap; }
+    .eqs-top > * { text-align: right; }
+    .eqs-bar input { flex: 1 1 220px; min-width: 0; }
+    .eqs-bar select { flex: 0 1 180px; min-width: 0; background: #fff; }
+    .eqs-note { background: #f9fafb !important; color: #374151 !important; border: 1px solid #e5e7eb; font-size: 12px; padding: 4px 10px; border-radius: 99px; margin: 0 0 8px 6px; }
+    .eqs-note.r { color: #b91c1c !important; }
+    .eqs-group h4 { margin: 18px 0 8px; font-size: 14px; color: #6b7280; font-weight: 500; letter-spacing: .3px; }
+    .eqs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
+    .eqs-card { --c: #16a34a; --cb: #dcfce7; background: #fff; border: 1px solid #e5e7eb; border-right: 3px solid var(--c); border-radius: 10px; min-width: 0; }
+    .eqs-card.s-warn { --c: #eab308; --cb: #fef3c7; } .eqs-card.s-bad { --c: #dc2626; --cb: #fee2e2; }
+    .eqs-card.is-open { grid-column: 1 / -1; }
+    #eqList > div.eqs-group, #eqList > div.eqs-empty { background: transparent; padding: 0; border: 0; box-shadow: none; border-radius: 0; overflow: visible; }
+    #eqList > div.eqs-empty { background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 16px; }
+    .eqs-top { padding: 12px 14px; cursor: pointer; display: flex; flex-direction: column; gap: 3px; }
+    .eqs-name { font-size: 15px; color: #111827; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: ui-monospace, Consolas, monospace; }
+    .eqs-top small { color: #6b7280; font-size: 13px; overflow-wrap: anywhere; }
+    .eqs-reg { align-self: flex-start; margin-top: 6px; font-size: 12px; padding: 1px 10px; border-radius: 99px; background: var(--cb); color: #374151; }
+    .eqs-card.s-ok .eqs-reg { color: #166534; } .eqs-card.s-warn .eqs-reg { color: #854d0e; } .eqs-card.s-bad .eqs-reg { color: #991b1b; }
+    .eqs-det { border-top: 1px solid #f3f4f6; padding: 10px 12px; display: grid; grid-template-columns: 160px 1fr; gap: 12px; }
+    .eqs-ph img, .eqs-ph svg { width: 100%; max-height: 120px; object-fit: cover; border-radius: 8px; border: 1px solid #e5e7eb; cursor: zoom-in; display: block; }
+    .eqs-ph svg { cursor: default; background: #f9fafb; }
+    .eqs-ph button { margin-top: 6px; width: 100%; font-size: 12px; padding: 5px; background: #f9fafb !important; color: #374151 !important; border: 1px solid #e5e7eb; }
+    .eqs-rows { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px 12px; align-content: start; }
+    .eqs-rows span { display: block; font-size: 11px; color: #6b7280; }
+    .eqs-rows b { font-size: 13px; color: #111827; font-weight: 600; word-break: break-word; }
+    .eqs-act { grid-column: 1 / -1; display: flex; gap: 6px; flex-wrap: wrap; }
+    .eqs-act button { font-size: 13px; padding: 6px 12px; background: #fff !important; color: #374151 !important; border: 1px solid #e5e7eb; }
+    .eqs-act button.del { color: #b91c1c !important; }
+    .eqs-empty { background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 16px; color: #6b7280; }
+    @media (max-width: 700px) {
+      .eqs-stats { grid-template-columns: 1fr 1fr; }
+      .eqs-grid { grid-template-columns: 1fr 1fr; }
+      .eqs-det { grid-template-columns: 1fr; }
+      .eqs-bar select { flex: 1 1 45%; }
+    }
     /* الغرف بالأدوار */
     .floor-h { grid-column: 1 / -1; font-weight: 800; color: #1e3a8a; font-size: 15px; margin: 8px 0 0; }
     .floor-h:first-child { margin-top: 0; }
@@ -1649,11 +1693,12 @@
     <div id="eqMonthView" hidden></div>
     <div id="eqAllView">
     <div id="eqDeptBanner"></div>
-    <div id="eqStats"></div>
-    <div class="kind-chips" id="eqKindChips"></div>
-    <div class="kind-chips" id="eqCompanyChips"></div>
-    <div id="eqBar" class="res-panel">
-      <input id="eqSearch" placeholder="🔍 ابحث بالمعدة أو السائق أو أي رقم" oninput="showEquipment()">
+    <div id="eqStats" class="eqs-stats"></div>
+    <div id="eqNote"></div>
+    <div id="eqBar" class="res-panel eqs-bar">
+      <input id="eqSearch" placeholder="ابحث برقم المعدة أو السواق أو أي رقم" oninput="showEquipment()">
+      <select id="eqKindSel" onchange="eqKindFilter = this.value; showEquipment()"></select>
+      <select id="eqCompSel" onchange="eqCompanyFilter = this.value; showEquipment()"></select>
       <b id="eqCount"></b>
       <button onclick="exportEquipment()" style="background:#16a34a">📊 تصدير Excel</button>
       <button onclick="openDrvLink()" style="background:#eff6ff; color:#1e40af">🔗 ربط السواقين</button>
@@ -6775,79 +6820,105 @@
       // جوه قسم: كل الأرقام والأنواع بتاعة القسم بس
       const base = equipment.filter(e => !eqDeptFilter || (eqDeptFilter === "-" ? !(e.department || "").trim() : e.department === eqDeptFilter));
       const cnt = f => base.filter(e => eqState(e) === f).length;
-      const card = (f, cls, n, label) => `<div class="stat click ${cls} ${eqFilter === f ? "on" : ""}" onclick="setEqFilter('${f}')"><b>${n}</b>${label}</div>`;
-      document.getElementById("eqStats").innerHTML =
-        card("all", "", base.length, eqDeptFilter ? "🏗️ معدات القسم" : "🏗️ إجمالي المعدات") +
-        card("bad", "red", cnt("bad"), "⛔ فيها مستند منتهي") +
-        card("warn", "amber", cnt("warn"), "⏳ مستند قرب يخلص") +
-        card("ok", "green", cnt("ok"), "✅ ورقها سليم");
       const dupIds = eqLicDupIds();
       const dupN = base.filter(e => dupIds.has(e.id)).length;
       if (eqFilter === "dup" && !dupN) eqFilter = "all";
-      if (dupN) document.getElementById("eqStats").innerHTML += card("dup", "red", dupN, "🪪 رخصة متكررة");
       const noDrv = e => e.driver && !driverWorker(e.driver, e.iqama_no);
       if (eqFilter === "nodrv") eqFilter = "all";
 
-      // شرايح الأنواع (اللي موجود منها بس)
+      // قايمة الأنواع (اللي موجود منها بس)
       const kindCount = {};
       base.forEach(e => kindCount[eqKind(e).key] = (kindCount[eqKind(e).key] || 0) + 1);
       const present = EQ_KINDS.filter(k => kindCount[k.key]);
       if (eqKindFilter !== "all" && !kindCount[eqKindFilter]) eqKindFilter = "all";
-      document.getElementById("eqKindChips").innerHTML = present.length > 1
-        ? `<button class="chip ${eqKindFilter === "all" ? "on" : ""}" onclick="setEqKindFilter('all')">كل الأنواع (${base.length})</button>` +
-          present.map(k => `<button class="chip ${eqKindFilter === k.key ? "on" : ""}" onclick="setEqKindFilter('${k.key}')">${kindSvg(k)}${k.label} (${kindCount[k.key]})</button>`).join("")
-        : "";
+      const kSel = document.getElementById("eqKindSel");
+      kSel.innerHTML = `<option value="all">كل الأنواع (${base.length})</option>` + present.map(k => `<option value="${k.key}">${k.label} (${kindCount[k.key]})</option>`).join("");
+      kSel.value = eqKindFilter;
 
-      // أزرار الشركات (اللي عليها معدات بس)
+      // قايمة الشركات (اللي عليها معدات بس)
       const compCount = {};
       base.forEach(e => { const c = (e.company || "").trim() || "-"; compCount[c] = (compCount[c] || 0) + 1; });
       const comps = Object.keys(compCount).filter(c => c !== "-").sort((a, b) => compCount[b] - compCount[a]);
       if (eqCompanyFilter !== "all" && !compCount[eqCompanyFilter]) eqCompanyFilter = "all";
-      document.getElementById("eqCompanyChips").innerHTML = comps.length
-        ? `<button class="chip ${eqCompanyFilter === "all" ? "on" : ""}" onclick="setEqCompanyFilter('all')">🏢 كل الشركات (${base.length})</button>` +
-          comps.map(c => `<button class="chip ${eqCompanyFilter === c ? "on" : ""}" onclick="setEqCompanyFilter(this.dataset.c)" data-c="${gmEsc(c)}">🏢 ${gmEsc(c)} (${compCount[c]})</button>`).join("") +
-          (compCount["-"] ? `<button class="chip ${eqCompanyFilter === "-" ? "on" : ""}" onclick="setEqCompanyFilter('-')">❔ بدون شركة (${compCount["-"]})</button>` : "")
-        : "";
+      const cSel = document.getElementById("eqCompSel");
+      cSel.innerHTML = `<option value="all">كل الشركات (${base.length})</option>` + comps.map(c => `<option value="${gmEsc(c)}">${gmEsc(c)} (${compCount[c]})</option>`).join("") +
+        (compCount["-"] ? `<option value="-">بدون شركة (${compCount["-"]})</option>` : "");
+      cSel.value = eqCompanyFilter;
+      cSel.hidden = !comps.length;
 
+      // البحث والقوايم الأول، والأرقام بتتحسب منهم
       const q = document.getElementById("eqSearch").value.trim().toLowerCase();
-      const result = base
+      const pre = base
         .filter(e => eqKindFilter === "all" || eqKind(e).key === eqKindFilter)
         .filter(e => eqCompanyFilter === "all" || (eqCompanyFilter === "-" ? !(e.company || "").trim() : (e.company || "").trim() === eqCompanyFilter))
         .filter(e => eqFilter === "all" || (eqFilter === "dup" ? dupIds.has(e.id) : eqFilter === "nodrv" ? noDrv(e) : eqState(e) === eqFilter))
         .filter(e => !q || searchNorm([e.name, e.driver, normIqama(e.iqama_no), e.license_no, e.operator_no, e.company].join(" ")).includes(searchNorm(q)));
+      const rc = f => pre.filter(e => eqRegState(e) === f).length;
+      const card = (f, cls, n, label) => `<button class="eqs-stat ${cls} ${eqRegFilter === f ? "on" : ""}" onclick="setEqRegFilter('${f}')"><span>${label}</span><b>${n}</b></button>`;
+      document.getElementById("eqStats").innerHTML =
+        card("all", "", pre.length, eqDeptFilter ? "معدات القسم" : "كل المعدات") +
+        card("ok", "g", rc("ok"), "استمارة سارية") +
+        card("warn", "y", rc("warn"), "تخلص خلال 30 يوم") +
+        card("bad", "r", rc("bad"), "منتهية أو مش متسجلة");
+      // فلاتر جاية من لوحة التحكم أو الرخصة المتكررة: سطر صغير تقدر تشيله
+      const oldF = { bad: "فيها مستند منتهي", warn: "مستند قرب يخلص", ok: "ورقها سليم", dup: "رخصة متكررة" }[eqFilter];
+      document.getElementById("eqNote").innerHTML = (oldF ? `<button class="eqs-note" onclick="eqFilter = 'all'; showEquipment()">فلتر: ${oldF} ✖</button>` : "") +
+        (dupN && eqFilter !== "dup" ? `<button class="eqs-note r" onclick="setEqFilter('dup')">🪪 ${dupN} رخصة متكررة</button>` : "");
+
+      const result = pre.filter(e => eqRegFilter === "all" || eqRegState(e) === eqRegFilter);
       document.getElementById("eqCount").textContent = "العدد: " + result.length;
       renderDashDocs();
-      if (equipment.length === 0) { list.innerHTML = "<div><p>لا يوجد معدات بعد — دوس ➕ إضافة معدة</p></div>"; return; }
-      if (result.length === 0) { list.innerHTML = "<div><p>لا يوجد نتائج</p></div>"; return; }
+      if (equipment.length === 0) { list.innerHTML = "<div class='eqs-empty'>لا يوجد معدات بعد — دوس ➕ إضافة معدة</div>"; return; }
+      if (result.length === 0) { list.innerHTML = "<div class='eqs-empty'>لا يوجد نتائج</div>"; return; }
 
-      let html = `<div><table><tr class="eq-head"><th>#</th><th>المعدة</th>`;
-      EQ_DOCS.forEach(d => html += `<th>${d.label}</th>`);
-      html += `<th>مرفقات</th><th>صورة المعدة</th><th></th></tr>`;
-      result.forEach(function (e, i) {
-        const state = eqState(e);
-        const url = e.photo && eqPhotoUrls[e.photo];
-        html += `<tr class="eq-row ${state === "bad" ? "eq-bad" : state === "warn" ? "eq-warn" : ""}">
-          <td class="eq-numcell">${i + 1}</td>
-          <td class="eq-whocell"><div class="eq-who">
-            <span class="eq-thumb ${url ? "" : "kind"}">${url ? `<img src="${url}" onclick="viewEqPhoto('${e.photo}')" alt="">` : kindSvg(eqKind(e))}</span>
-            <span><b onclick="showEqProfile(${e.id})" title="الملف الشامل">${e.name}</b><small><span class="eq-kind-tag">${eqKind(e).label}</span>${e.driver ? "👤 " + gmEsc(e.driver) + drvBadge(e.driver, e.iqama_no) : "بدون سائق"}</small>${e.company ? `<small class="eq-comp">🏢 ${gmEsc(e.company)}</small>` : ""}</span>
-          </div></td>`;
-        EQ_DOCS.forEach(d => html += `<td data-label="${d.label}">${d.num
-          ? (e[eqField(d)] ? `<span class="eq-num">${e[eqField(d)]}</span>${d.key === "license" && dupIds.has(e.id) ? ' <span class="badge bad" title="رقم الرخصة ده متسجّل على معدة تانية">⛔ متكرر</span>' : ""}` : "-")
-          : expiryBadge(e[eqField(d)])} ${fileLink(e[d.key + "_file"])}</td>`);
-        const others = e.other_files || [];
-        html += `<td data-label="مرفقات أخرى">${others.length ? others.map(f => `<a class="file-link" title="${f.name}" onclick="openFile('${f.path}')">📎</a>`).join("") : "-"}</td>
-          <td data-label="صورة المعدة" class="eq-photocell">${e.photo
-            ? `<button class="eq-eye" onclick="viewEqPhoto('${e.photo}')" title="شوف صورة المعدة">👁️</button>`
-            : canOpen("moves") ? `<button class="eq-addph" onclick="eqQuickPhoto(${e.id})" title="ضيف صورة المعدة">📷 ضيف</button>` : "-"}</td>
-          <td class="eq-actions"><div class="icon-btns">
-            <button class="view" onclick="showEqProfile(${e.id})" title="الملف الشامل">👁️ الملف</button>
-            <button class="edit" onclick="openEq(${e.id})">✏️ تعديل</button>
-            <button class="del" onclick="deleteEq(${e.id})" title="حذف">🗑️</button>
-          </div></td></tr>`;
-      });
-      list.innerHTML = html + "</table></div>";
+      // كروت متجمعة تحت اسم الشركة
+      const groups = new Map();
+      result.forEach(e => { const c = (e.company || "").trim(); (groups.get(c) || groups.set(c, []).get(c)).push(e); });
+      const keys = [...groups.keys()].sort((a, b) => !a ? 1 : !b ? -1 : groups.get(b).length - groups.get(a).length || a.localeCompare(b));
+      list.innerHTML = keys.map(c => `<div class="eqs-group"><h4><span dir="auto">${c ? gmEsc(c) : "بدون شركة"}</span> · ${groups.get(c).length}</h4>
+        <div class="eqs-grid">${groups.get(c).map(eqCardHtml).join("")}</div></div>`).join("");
     }
+
+    // حالة الاستمارة: ok سارية لأكتر من 30 يوم، warn هتخلص خلال 30 يوم، bad خلصت أو مش متسجلة
+    let eqRegFilter = "all", eqOpenId = null;
+    function eqRegState(e) {
+      if (!e.reg_expiry) return "bad";
+      const days = Math.ceil((new Date(e.reg_expiry) - new Date()) / 86400000);
+      return days < 0 ? "bad" : days <= 30 ? "warn" : "ok";
+    }
+    function setEqRegFilter(f) { eqRegFilter = eqRegFilter === f || f === "all" ? "all" : f; showEquipment(); }
+    function toggleEqCard(id) { eqOpenId = eqOpenId === id ? null : id; showEquipment(); }
+    function eqCardHtml(e) {
+      const st = eqRegState(e), open = eqOpenId === e.id;
+      const reg = e.reg_expiry ? e.reg_expiry : "مفيش استمارة";
+      const url = e.photo && eqPhotoUrls[e.photo];
+      const row = (l, v) => `<div><span>${l}</span><b>${v || "—"}</b></div>`;
+      return `<div class="eqs-card s-${st} ${open ? "is-open" : ""}">
+        <div class="eqs-top" onclick="toggleEqCard(${e.id})">
+          <b class="eqs-name" dir="auto">${gmEsc(e.name || "-")}</b>
+          <small>${eqKind(e).label}</small>
+          <small dir="auto">${e.driver ? gmEsc(e.driver) + drvBadge(e.driver, e.iqama_no) : "بدون سائق"}</small>
+          <span class="eqs-reg">${reg}</span>
+        </div>
+        ${open ? `<div class="eqs-det">
+          <div class="eqs-ph">${url ? `<img src="${url}" onclick="viewEqPhoto('${e.photo}')" alt="">` : kindSvg(eqKind(e))}
+            ${!e.photo && canOpen("moves") ? `<button onclick="eqQuickPhoto(${e.id})">📷 ضيف صورة</button>` : ""}</div>
+          <div class="eqs-rows">
+            ${row("السواق", e.driver ? gmEsc(e.driver) : "")}
+            ${row("رقم الإقامة", e.iqama_no ? `<span dir="ltr">${gmEsc(e.iqama_no)}</span>` : "")}
+            ${row("رقم الرخصة", e.license_no ? `<span dir="ltr">${gmEsc(e.license_no)}</span>${dupIdsCache().has(e.id) ? ' <span class="badge bad">⛔ متكرر</span>' : ""}` : "")}
+            ${row("الشركة", e.company ? gmEsc(e.company) : "")}
+            ${row("الاستمارة", reg)}
+          </div>
+          <div class="eqs-act">
+            <button onclick="showEqProfile(${e.id})">👁️ الملف</button>
+            <button class="edit" onclick="openEq(${e.id})">✏️ تعديل</button>
+            <button class="del" onclick="deleteEq(${e.id})">🗑️</button>
+          </div>
+        </div>` : ""}
+      </div>`;
+    }
+    const dupIdsCache = () => renderMemo("eqDup", eqLicDupIds);
 
     function openEq(id) {
       const e = equipment.find(x => x.id === id) || {};
