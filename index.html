@@ -552,7 +552,17 @@
     #tsList tr.ts-row td { vertical-align: middle; }
     #tsList tr.is-present td { background: #f0fdf4; }
     #tsList tr.is-present td:first-child { box-shadow: inset -4px 0 0 #16a34a; }
-    #tsList tr.ts-row:hover td { background: #fff7ed; }
+    /* الماوس فوق الصف: أزرق فاتح (كان برتقالي، فكان بيتلخبط مع ألوان الحالة)، والحاضر يفضل أخضر */
+    #tsList tr.ts-row:hover td { background: #eff6ff; }
+    #tsList tr.ts-row.is-present:hover td { background: #dcfce7; }
+    #tsStats .stat.on { background: #eff6ff; box-shadow: 0 0 0 2px #1d4ed8 inset; }
+    #tsStats .stat.gray { border-color: #94a3b8; } #tsStats .stat.gray b { color: #64748b; }
+    .ts-warn { background: #fff7ed; border-right: 5px solid #e08a1e; border-radius: 12px; padding: 10px 14px; margin-bottom: 10px; font-size: 14px; line-height: 1.7; }
+    .ts-warn.bad { background: #fef2f2; border-right-color: #c0392b; }
+    .ts-warn.info { background: #eff6ff; border-right-color: #3b82f6; color: #1e3a8a; }
+    .ts-warn ul { margin: 4px 0; padding-inline-start: 20px; }
+    .ts-warn a { color: inherit; font-weight: bold; }
+    .ts-pend { color: #64748b; font-size: 12px; }
     .ts-who b { display: block; font-size: 14px; }
     .ts-who small { color: #64748b; font-size: 12px; }
     .ts-who .ts-name { text-decoration: none; }
@@ -5515,7 +5525,7 @@
       const tabs = document.getElementById("tsViewTabs"), box = document.getElementById("tsDepts");
       const q = document.getElementById("tsSearch").value.trim();
       tabs.innerHTML = `<button class="chip ${tsView === "depts" ? "on" : ""}" onclick="setTsView('depts')">🗂️ الأقسام والمجموعات</button>` +
-        `<button class="chip ${tsView === "all" ? "on" : ""}" onclick="setTsView('all')">📋 كل العمال (${workers.length})</button>`;
+        `<button class="chip ${tsView === "all" ? "on" : ""}" onclick="setTsView('all')">📋 كل العمال (${tsUnique(workers, tsRecords).length})</button>`;
       if (tsView !== "depts") { box.innerHTML = ""; return true; }
       if (!tsGroupsLoaded) { box.innerHTML = '<div class="tg-empty">⏳ جاري تحميل المجموعات...</div>'; return false; }
       if (!tsGroupsReady) {
@@ -5704,14 +5714,63 @@
       loadTimesheet();
     }
 
+    // ===== أرقام الحضور: كلها من نفس القايمة =====
+    // كل عامل ليه حالة واحدة بس في اليوم: حاضر، أو غايب، أو لسه متسجلش
+    // (لسه متسجلش = يوم وصوله للسكن، أو لسه ماوصلش السكن في اليوم ده)
+    const tsHere = (w, recMap) => !!(recMap[w.id] && recMap[w.id].time_in);
+    function tsStatus(w, date, recMap) {
+      if (tsHere(w, recMap)) return "present";
+      if (!date || absentDuty(w, date)) return "absent";
+      return "pending";
+    }
+    // العمال المتكررين في القايمة: نفس رقم الإقامة (iq)، أو نفس الاسم بالظبط بإقامة مختلفة (nm)
+    function tsDupGroups(list) {
+      const byIq = {}, byName = {};
+      list.forEach(w => {
+        const n = normIqama(w.idNo);
+        if (n) (byIq[n] = byIq[n] || []).push(w);
+        const nm = searchNorm(w.name);
+        if (nm) (byName[nm] = byName[nm] || []).push(w);
+      });
+      const iq = Object.values(byIq).filter(g => g.length > 1);
+      const nm = Object.values(byName).filter(g => g.length > 1 && !iq.some(x => g.every(w => x.includes(w))));
+      return { iq, nm };
+    }
+    // القايمة من غير تكرار الإقامة: من كل رقم متكرر بنسيب واحد بس (اللي عليه حضور، وإلا الأول)
+    function tsUnique(list, recMap) {
+      const drop = new Set();
+      tsDupGroups(list).iq.forEach(g => {
+        const keep = g.find(w => tsHere(w, recMap)) || g[0];
+        g.forEach(w => { if (w !== keep) drop.add(w.id); });
+      });
+      return drop.size ? list.filter(w => !drop.has(w.id)) : list;
+    }
+    // كل أرقام اليوم من نفس القايمة: الكل = حاضر + غايب + لسه متسجلش، والساعات من الحاضرين بس
+    function tsDayCounts(list, date, recMap) {
+      const c = { people: tsUnique(list, recMap), present: [], absent: [], pending: [], hours: 0, ot: 0 };
+      c.people.forEach(w => {
+        const s = tsStatus(w, date, recMap);
+        c[s].push(w);
+        if (s === "present") { c.hours += Number(recMap[w.id].hours || 0); c.ot += Number(recMap[w.id].overtime || 0); }
+      });
+      c.hours = Math.round(c.hours * 100) / 100;
+      c.ot = Math.round(c.ot * 100) / 100;
+      return c;
+    }
+    // تسجيلات حضور لعمال مش في القايمة الحالية (في الأرشيف أو اتمسحوا)
+    function tsStray(recMap) {
+      const ids = new Set(workers.map(w => String(w.id)));
+      return Object.values(recMap).filter(r => r.time_in && !ids.has(String(r.worker_id)));
+    }
+
     // ===== الغياب =====
     // الغايب = كان في السكن اليوم ده (onDuty) ومالوش تسجيل حضور
     function absentOn(date, recMap) {
-      return workers.filter(w => absentDuty(w, date) && !(recMap[w.id] && recMap[w.id].time_in));
+      return tsUnique(workers, recMap).filter(w => tsStatus(w, date, recMap) === "absent");
     }
     let absOpen = true;
     function absentText(date, list) {
-      const total = workers.filter(w => onDuty(w, date)).length;
+      const total = tsUnique(workers, tsRecords).length;
       const day = new Date(date + "T12:00:00").toLocaleDateString("ar-EG", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
       let t = `🚫 غياب يوم ${day}: ${list.length} من ${total}\n`;
       buildingList().concat([""]).forEach(b => {
@@ -5721,17 +5780,16 @@
       });
       return t;
     }
-    function renderAbsentBox(date, list) {
+    function renderAbsentBox(date, list, total, extra) {
       const box = document.getElementById("tsAbsent");
       if (!box) return;
-      if (!date || !workers.length) { box.innerHTML = ""; return; }
-      const total = workers.filter(w => onDuty(w, date)).length;
+      if (!date || !workers.length) { box.innerHTML = extra || ""; return; }
       const isToday = date === todayIso();
       const day = new Date(date + "T12:00:00").toLocaleDateString("ar-EG", { weekday: "long", day: "numeric", month: "long" });
-      if (!list.length) { box.innerHTML = `<div class="abs-box ok"><div class="abs-head"><h4>✅ مفيش غياب ${isToday ? "النهارده" : "يوم " + day} <small>· الكل حاضر (${total})</small></h4></div></div>`; return; }
+      if (!list.length) { box.innerHTML = (extra || "") + `<div class="abs-box ok"><div class="abs-head"><h4>✅ مفيش غياب ${isToday ? "النهارده" : "يوم " + day} <small>· من ${total} عامل</small></h4></div></div>`; return; }
       const pct = total ? Math.round(list.length / total * 100) : 0;
       const groups = buildingList().concat([""]).map(b => [b, list.filter(w => (w.building || "") === b)]).filter(([, g]) => g.length);
-      box.innerHTML = `<div class="abs-box">
+      box.innerHTML = (extra || "") + `<div class="abs-box">
         <div class="abs-head">
           <h4>🚫 ${isToday ? "الغايبين النهارده" : "الغايبين يوم " + day}: ${list.length} <small>من ${total} (${pct}%)${isToday ? " · اللي لسه ماسجّلش حضور" : ""}${isFriday(date) ? " · 🕌 النهارده جمعة" : ""}</small></h4>
           <button onclick="copyAbsent()">📋 نسخ</button>
@@ -5760,7 +5818,10 @@
 
       const showList = renderTsDepts();
       const inGroup = tsView === "depts" && tsGroupsReady && tsGroupSel !== null;
-      const scope = inGroup ? tgWorkers(tsGroupSel) : workers;
+      const rawScope = inGroup ? tgWorkers(tsGroupSel) : workers;
+      // كل الأرقام والتابات من نفس القايمة دي (من غير تكرار الإقامة)
+      const day = tsDayCounts(rawScope, date, tsRecords);
+      const scope = day.people;
       document.getElementById("tsMarkAll").hidden = !showList || inGroup;
       const q = searchNorm(document.getElementById("tsSearch").value);
       let searched = scope.filter(w => workerMatch(w, q));
@@ -5769,37 +5830,50 @@
       let outside = 0;
       if (inGroup && q && tsGroupSel !== "none") {
         const inIds = new Set(searched.map(w => w.id));
-        const extra = workers.filter(w => !inIds.has(w.id) && workerMatch(w, q));
+        const extra = tsUnique(workers, tsRecords).filter(w => !inIds.has(w.id) && workerMatch(w, q));
         outside = extra.length;
         searched = searched.concat(extra);
       }
       // محدش طلع خالص: يمكن في الأرشيف (ساب السكن)
       const archHit = q && !searched.length ? archivedWorkers.filter(w => workerMatch(w, q)).slice(0, 5) : [];
-      const isIn = w => !!(tsRecords[w.id] && tsRecords[w.id].time_in);
-      const duty = w => !date || absentDuty(w, date);
-      tsResult = showList ? searched.filter(w => tsFilter === "all" || (tsFilter === "present" ? isIn(w) : duty(w) && !isIn(w))) : [];
+      const st = w => tsStatus(w, date, tsRecords);
+      tsResult = showList ? searched.filter(w => tsFilter === "all" || st(w) === tsFilter) : [];
       if (tsPage * PAGE_SIZE >= tsResult.length) tsPage = 0;
 
       // الأرقام فوق (جوه المجموعة: أرقام المجموعة بس)
-      const recs = inGroup ? scope.map(w => tsRecords[w.id]).filter(r => r && r.time_in) : Object.values(tsRecords).filter(r => r.time_in);
-      const present = recs.length;
-      const totalHours = Math.round(recs.reduce((s, r) => s + Number(r.hours || 0), 0) * 100) / 100;
-      const totalOt = Math.round(recs.reduce((s, r) => s + Number(r.overtime || 0), 0) * 100) / 100;
-      const scopeIds = inGroup ? new Set(scope.map(w => w.id)) : null;
-      const absent = date ? absentOn(date, tsRecords).filter(w => !scopeIds || scopeIds.has(w.id)) : [];
+      const absent = date ? day.absent : [];
       const isToday = date === todayIso();
-      document.getElementById("tsStats").innerHTML = `
-        <div class="stat green"><b>${present}</b>✅ حاضر</div>
-        <div class="stat red click" onclick="setTsFilter('absent')"><b>${absent.length}</b>🚫 ${isToday ? "غايب لحد دلوقتي" : "غايب"}</div>
-        <div class="stat"><b>${totalHours}</b>🕒 إجمالي الساعات</div>
-        <div class="stat orange"><b>${totalOt}</b>⚡ أوفر تايم</div>`;
+      const statCard = (cls, f, n, label) => `<div class="stat ${cls} click ${tsFilter === f ? "on" : ""}" onclick="setTsFilter('${f}')"><b>${n}</b>${label}</div>`;
+      document.getElementById("tsStats").innerHTML =
+        statCard("green", "present", day.present.length, "✅ حاضر") +
+        statCard("red", "absent", absent.length, "🚫 " + (isToday ? "غايب لحد دلوقتي" : "غايب")) +
+        statCard("gray", "pending", day.pending.length, "⏳ لسه متسجلش") +
+        `<div class="stat"><b>${day.hours.toLocaleString("en-US")}</b>🕒 إجمالي الساعات</div>
+        <div class="stat orange"><b>${day.ot}</b>⚡ أوفر تايم</div>`;
 
-      const presentShown = searched.filter(isIn).length;
       const chip = (f, label) => `<button class="chip ${tsFilter === f ? "on" : ""}" onclick="setTsFilter('${f}')">${label}</button>`;
+      const cnt = f => searched.filter(w => st(w) === f).length;
       document.getElementById("tsChips").innerHTML =
         chip("all", "الكل (" + searched.length + ")") +
-        chip("present", "✅ الحاضرين (" + presentShown + ")") +
-        chip("absent", "🚫 الغايبين (" + searched.filter(w => duty(w) && !isIn(w)).length + ")");
+        chip("present", "✅ الحاضرين (" + cnt("present") + ")") +
+        chip("absent", "🚫 الغايبين (" + cnt("absent") + ")") +
+        chip("pending", "⏳ لسه متسجلش (" + cnt("pending") + ")");
+
+      // تنبيهات: عمال متكررين في القايمة، وحضور متسجّل لعمال مش في القايمة
+      const dups = tsDupGroups(rawScope);
+      const who = w => `<a href="#" onclick="showProfile(${w.id}); return false;">${gmEsc(w.name)}</a>${w.idNo ? ` <small>(🪪 <bdi dir="ltr">${gmEsc(normIqama(w.idNo))}</bdi>${w.room ? " · غرفة " + gmEsc(w.room) : ""})</small>` : ""}`;
+      let warn = "";
+      if (dups.iq.length) warn += `<div class="ts-warn bad"><b>⛔ عمال متكررين في القايمة (${dups.iq.length})</b> نفس رقم الإقامة متسجّل أكتر من مرة، واتحسب مرة واحدة بس في الأرقام:
+        <ul>${dups.iq.map(g => `<li>${g.map(who).join(" ، ")}</li>`).join("")}</ul>لو ده نفس الشخص، ادمجهم من صفحة الساكنين (مربع «⛔ رقم إقامة متكرر» ← 🔗 دمج).</div>`;
+      if (dups.nm.length) warn += `<div class="ts-warn"><b>⚠️ أسماء متكررة (${dups.nm.length})</b> نفس الاسم بالظبط بأرقام إقامة مختلفة. اتأكد إنهم ناس مختلفين، ولو نفس الشخص صلّح رقم الإقامة الغلط من الملف:
+        <ul>${dups.nm.map(g => `<li>${g.map(who).join(" ، ")}</li>`).join("")}</ul></div>`;
+      const stray = inGroup ? [] : tsStray(tsRecords);
+      if (stray.length) {
+        const names = stray.map(r => findWorker(r.worker_id)).filter(Boolean);
+        const gone = stray.length - names.length;
+        warn += `<div class="ts-warn info"><b>ℹ️ ${stray.length} تسجيل حضور مش داخلين في الأرقام</b> لأنهم لعمال مش في القايمة الحالية:
+          ${names.length ? `${names.length} في الأرشيف (${names.slice(0, 10).map(w => gmEsc(w.name)).join("، ")}${names.length > 10 ? ` وكمان ${names.length - 10}` : ""})` : ""}${names.length && gone ? "، و" : ""}${gone ? `${gone} اتمسحوا من البرنامج` : ""}.</div>`;
+      }
       if (!showList) {
         document.getElementById("tsChips").innerHTML = "";
         document.getElementById("tsAbsent").innerHTML = "";
@@ -5807,9 +5881,9 @@
         return;
       }
       if (archHit.length) document.getElementById("tsAbsent").innerHTML = `<div class="no-access" style="margin-bottom:10px; padding:12px; text-align:start"><b style="font-size:20px">🗂️</b> ${archHit.map(w => `<b>${gmEsc(w.name)}</b>`).join("، ")} في <b>الأرشيف</b> (متسجّل إنه ساب السكن${archHit[0].archived_at ? " يوم " + archHit[0].archived_at : ""})، عشان كده مش ظاهر في التايم شيت. لو رجع، رجّعه من صفحة الأرشيف.</div>`;
-      else if (inGroup) document.getElementById("tsAbsent").innerHTML = outside
-        ? `<div class="no-access" style="margin-bottom:10px; padding:12px; text-align:start"><b style="font-size:20px">🔎</b> ${searched.length > outside ? `${searched.length - outside} من المجموعة دي، و` : "مفيش حد من المجموعة دي، و"}${outside} من برّه المجموعة. اللي برّه المجموعة جنبه زرار «➕ ضيفه هنا».</div>` : "";
-      else renderAbsentBox(date, absent);
+      else if (inGroup) document.getElementById("tsAbsent").innerHTML = warn + (outside
+        ? `<div class="no-access" style="margin-bottom:10px; padding:12px; text-align:start"><b style="font-size:20px">🔎</b> ${searched.length > outside ? `${searched.length - outside} من المجموعة دي، و` : "مفيش حد من المجموعة دي، و"}${outside} من برّه المجموعة. اللي برّه المجموعة جنبه زرار «➕ ضيفه هنا».</div>` : "");
+      else renderAbsentBox(date, absent, scope.length, warn);
 
       if (tsResult.length === 0) {
         document.getElementById("tsList").innerHTML = "<div><p>لا يوجد عمال هنا</p></div>";
@@ -5833,7 +5907,8 @@
             ${here
               ? `<span class="badge ok">✅ حاضر</span>
                  <button class="btn-x" onclick="markAbsent(${w.id})" title="شيل الحضور">✖</button>`
-              : `<button class="btn-in" onclick="markPresent(${w.id})">تسجيل حضور</button>`}
+              : `<button class="btn-in" onclick="markPresent(${w.id})">تسجيل حضور</button>${date && st(w) === "pending"
+                ? `<small class="ts-pend">⏳ ${date === startDay(w) ? "يوم وصوله للسكن" : "وصوله للسكن يوم " + gmEsc(startDay(w))}</small>` : ""}`}
           </div></td>
           <td data-label="الحضور"><input type="time" id="in_${w.id}" value="${(r.time_in || "").slice(0, 5)}" onchange="saveTime(${w.id})"></td>
           <td data-label="الانصراف"><input type="time" id="out_${w.id}" value="${(r.time_out || "").slice(0, 5)}" onchange="saveTime(${w.id})"></td>
@@ -9187,16 +9262,16 @@
       const today = new Date().toLocaleDateString("en-CA");
       const { data, error } = await fetchAll(() => db.from("timesheet").select("worker_id,time_in,hours,overtime").eq("work_date", today).order("worker_id"));
       if (error) { document.getElementById("dashAtt").innerHTML = '<div class="stat">❌ مشكلة في تحميل الحضور</div>'; return; }
-      const present = data.filter(r => r.time_in).length;
-      const hours = Math.round(data.reduce((s, r) => s + Number(r.hours || 0), 0) * 100) / 100;
-      const ot = Math.round(data.reduce((s, r) => s + Number(r.overtime || 0), 0) * 100) / 100;
       const recMap = {};
       data.forEach(r => recMap[r.worker_id] = r);
-      const absent = absentOn(today, recMap);
-      const duty = workers.filter(w => onDuty(w, today)).length;
+      // نفس حساب صفحة التايم شيت: من قايمة العمال الحالية ومن غير تكرار
+      const day = tsDayCounts(workers, today, recMap);
+      const present = day.present.length, hours = day.hours, ot = day.ot;
+      const absent = day.absent;
+      const duty = day.people.length;
       const pct = duty ? Math.round(present / duty * 100) : 0;
       document.getElementById("tileAttNum").textContent = present + " / " + duty;
-      document.getElementById("tileAttSub").textContent = pct + "% · 🚫 " + absent.length + " غايب";
+      document.getElementById("tileAttSub").textContent = pct + "% · 🚫 " + absent.length + " غايب" + (day.pending.length ? " · ⏳ " + day.pending.length + " لسه متسجلش" : "");
       document.getElementById("dashAtt").innerHTML = `
         <div class="stat click" onclick="dashOpenTs()"><b style="color:#16a34a">${present}</b>✅ حاضر</div>
         <div class="stat click" onclick="dashOpenTs('absent')"><b style="color:#c0392b">${absent.length}</b>🚫 غايب</div>
