@@ -194,6 +194,9 @@
     .imp-table table { font-size: 12px; }
     .imp-table th, .imp-table td { padding: 4px 6px; white-space: nowrap; }
     .res-head-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+    /* زرار المبنى 3D: بيفتح almudhish-3d.html في تاب جديد، وبيظهر لكل اللي يشوف الساكنين (حتى اللي عنده عرض بس) */
+    .btn3d { display: inline-block; padding: 10px 16px; background: #0f5f86; color: #fff; border-radius: 10px; text-decoration: none; font-weight: 700; margin-inline-start: auto; }
+    @media (max-width: 700px) { .btn3d { width: 100%; text-align: center; margin: 0 0 4px; } }
     @media (max-width: 700px) { #impBox .row2 { grid-template-columns: 1fr; } .res-head-btns { width: 100%; } .res-head-btns button { flex: 1; } }
           /* سرعة: الكروت اللي تحت الشاشة ماتترسمش لحد ما توصلها */
     @media (max-width: 700px) {
@@ -1570,6 +1573,7 @@
   <section id="page-residents" class="page">
   <div class="res-head">
     <h2>👷 الساكنين</h2>
+    <a class="btn3d" href="almudhish-3d.html" target="_blank" rel="noopener">المبنى 3D</a>
     <div class="res-head-btns">
       <button onclick="document.getElementById('impFile').click()" style="background:#7c3aed">📥 استيراد من Excel</button>
       <button onclick="openAdd()" style="background:#16a34a">➕ إضافة ساكن</button>
