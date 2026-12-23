@@ -194,9 +194,16 @@
     .imp-table table { font-size: 12px; }
     .imp-table th, .imp-table td { padding: 4px 6px; white-space: nowrap; }
     .res-head-btns { display: flex; gap: 8px; flex-wrap: wrap; }
-    /* زرار المبنى 3D: بيفتح الملف المشفّر private/almudhish-3d.bin في تاب جديد (open3d)، وبيظهر لكل اللي يشوف الساكنين (حتى اللي عنده عرض بس) */
+    /* زرار المبنى 3D: بيفتح الملف المشفّر private/almudhish-3d.bin جوه البرنامج (open3d و#v3d)، وبيظهر لكل اللي يشوف الساكنين (حتى اللي عنده عرض بس) */
     .btn3d { display: inline-block; padding: 10px 16px; background: #0f5f86; color: #fff; border-radius: 10px; text-decoration: none; font-weight: 700; margin-inline-start: auto; }
     @media (max-width: 700px) { .btn3d { width: 100%; text-align: center; margin: 0 0 4px; } }
+    #v3d { position: fixed; inset: 0; z-index: 9999; background: #fff; display: flex; flex-direction: column; }
+    #v3d[hidden] { display: none; }
+    #v3d .v3d-bar { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 12px; padding-top: max(8px, env(safe-area-inset-top, 0px)); background: #0f5f86; color: #fff; }
+    #v3d .v3d-bar button { background: #fff; color: #0f5f86; font-weight: 700; border: 0; border-radius: 10px; min-height: 40px; padding: 0 14px; width: auto; margin: 0; cursor: pointer; }
+    #v3dFrame { flex: 1; width: 100%; border: 0; display: block; }
+    #v3dMsg { position: absolute; inset: 56px 0 0; display: grid; place-items: center; margin: 0; font-size: 20px; background: #fff; }
+    #v3dMsg[hidden] { display: none; }
     @media (max-width: 700px) { #impBox .row2 { grid-template-columns: 1fr; } .res-head-btns { width: 100%; } .res-head-btns button { flex: 1; } }
           /* سرعة: الكروت اللي تحت الشاشة ماتترسمش لحد ما توصلها */
     @media (max-width: 700px) {
@@ -6029,30 +6036,54 @@
       return html.replace("<head>", "<head><script>window.SAKAN=" + js + "<\/script>");
     }
 
+    // بيفتح المبنى جوه البرنامج نفسه: شاشة كاملة فوق الصفحة (#v3d) وفيها iframe، و«✖ ارجع للبرنامج» بيقفلها
+    let b3dCache = null; // الملف بعد فك التشفير، عشان المرة التانية تفتح على طول
     async function open3d(ev) {
       ev.preventDefault();
-      // التاب لازم يتفتح على طول مع الدوسة، وإلا المتصفح يمنعه
-      const w = window.open("", "_blank");
-      if (w) w.document.write('<p dir="rtl" style="font:20px Tahoma;text-align:center;margin-top:40vh">⏳ بنفتح المبنى...</p>');
+      const box = document.getElementById("v3d"), msg = document.getElementById("v3dMsg");
+      if (!box.hidden) return;
+      box.hidden = false; msg.hidden = false; msg.textContent = "⏳ بنفتح المبنى...";
+      // زرار الرجوع في الموبايل يقفل المبنى بدل ما يخرج من البرنامج
+      history.pushState({ v3d: 1 }, "");
+      document.body.style.overflow = "hidden";
       try {
-        const [{ data, error }, res] = await Promise.all([
-          db.from("app_settings").select("value").eq("key", "b3d").maybeSingle(),
-          fetch("private/almudhish-3d.bin")
-        ]);
-        if (error || !data?.value?.k) throw new Error("مفتاح المبنى مش موجود");
-        if (!res.ok) throw new Error("ملف المبنى مش موجود");
-        const raw = new Uint8Array(await res.arrayBuffer());
-        const kb = Uint8Array.from(atob(data.value.k), c => c.charCodeAt(0));
-        const key = await crypto.subtle.importKey("raw", kb, "AES-GCM", false, ["decrypt"]);
-        const html = await crypto.subtle.decrypt({ name: "AES-GCM", iv: raw.slice(0, 12) }, key, raw.slice(12));
-        const url = URL.createObjectURL(new Blob([with3dPeople(new TextDecoder().decode(html))], { type: "text/html" }));
-        if (w) w.location.href = url; else location.href = url;
-        setTimeout(() => URL.revokeObjectURL(url), 60000);
+        if (!b3dCache) {
+          const [{ data, error }, res] = await Promise.all([
+            db.from("app_settings").select("value").eq("key", "b3d").maybeSingle(),
+            fetch("private/almudhish-3d.bin")
+          ]);
+          if (error || !data?.value?.k) throw new Error("مفتاح المبنى مش موجود");
+          if (!res.ok) throw new Error("ملف المبنى مش موجود");
+          const raw = new Uint8Array(await res.arrayBuffer());
+          const kb = Uint8Array.from(atob(data.value.k), c => c.charCodeAt(0));
+          const key = await crypto.subtle.importKey("raw", kb, "AES-GCM", false, ["decrypt"]);
+          b3dCache = new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: raw.slice(0, 12) }, key, raw.slice(12)));
+        }
+        if (box.hidden) return; // قفلها وهي بتحمّل
+        // الأسماء والأعداد بتتحط من جديد كل مرة تفتح، عشان تبقى زي البرنامج دلوقتي
+        const url = URL.createObjectURL(new Blob([with3dPeople(b3dCache)], { type: "text/html" }));
+        // iframe جديد كل مرة: لو غيّرنا src بتاع نفس الـ iframe بيتسجّل في الرجوع، وزرار الرجوع يرجّع الـ iframe بدل ما يقفل
+        const frame = document.createElement("iframe");
+        frame.id = "v3dFrame"; frame.title = "السكن الأول 3D";
+        frame.onload = () => { msg.hidden = true; URL.revokeObjectURL(url); };
+        frame.src = url;
+        document.getElementById("v3dFrame")?.remove();
+        box.insertBefore(frame, msg);
       } catch (e) {
-        if (w) w.close();
+        close3d();
         appToast("❌ المبنى 3D مافتحش: " + e.message, true);
       }
     }
+    function close3d(fromBack) {
+      const box = document.getElementById("v3d");
+      if (box.hidden) return;
+      if (!fromBack && history.state && history.state.v3d) { history.back(); return; } // الرجوع هو اللي هيقفلها
+      box.hidden = true;
+      document.getElementById("v3dFrame")?.remove(); // بيوقف الـ 3D عشان مايسخّنش الموبايل
+      document.body.style.overflow = "";
+    }
+    window.addEventListener("popstate", () => close3d(true));
+    document.addEventListener("keydown", e => { if (e.key === "Escape") close3d(); });
 
     async function saveTime(workerId) {
       const tin = document.getElementById("in_" + workerId).value || null;
@@ -9595,5 +9626,9 @@
       
   </script>
 
+<div id="v3d" hidden>
+  <div class="v3d-bar"><b>🏢 السكن الأول 3D</b><button type="button" onclick="close3d()">✖ ارجع للبرنامج</button></div>
+  <p id="v3dMsg"></p>
+</div>
 </body>
 </html>
