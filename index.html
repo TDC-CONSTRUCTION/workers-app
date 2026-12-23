@@ -194,7 +194,7 @@
     .imp-table table { font-size: 12px; }
     .imp-table th, .imp-table td { padding: 4px 6px; white-space: nowrap; }
     .res-head-btns { display: flex; gap: 8px; flex-wrap: wrap; }
-    /* زرار المبنى 3D: بيفتح almudhish-3d.html في تاب جديد، وبيظهر لكل اللي يشوف الساكنين (حتى اللي عنده عرض بس) */
+    /* زرار المبنى 3D: بيفتح الملف المشفّر private/almudhish-3d.bin في تاب جديد (open3d)، وبيظهر لكل اللي يشوف الساكنين (حتى اللي عنده عرض بس) */
     .btn3d { display: inline-block; padding: 10px 16px; background: #0f5f86; color: #fff; border-radius: 10px; text-decoration: none; font-weight: 700; margin-inline-start: auto; }
     @media (max-width: 700px) { .btn3d { width: 100%; text-align: center; margin: 0 0 4px; } }
     @media (max-width: 700px) { #impBox .row2 { grid-template-columns: 1fr; } .res-head-btns { width: 100%; } .res-head-btns button { flex: 1; } }
@@ -1573,7 +1573,7 @@
   <section id="page-residents" class="page">
   <div class="res-head">
     <h2>👷 الساكنين</h2>
-    <a class="btn3d" href="almudhish-3d.html" target="_blank" rel="noopener">المبنى 3D</a>
+    <a class="btn3d" href="#" onclick="open3d(event)">المبنى 3D</a>
     <div class="res-head-btns">
       <button onclick="document.getElementById('impFile').click()" style="background:#7c3aed">📥 استيراد من Excel</button>
       <button onclick="openAdd()" style="background:#16a34a">➕ إضافة ساكن</button>
@@ -6008,6 +6008,33 @@
       el.className = bad ? "bad show" : "show";
       clearTimeout(el._t);
       el._t = setTimeout(() => el.className = bad ? "bad" : "", bad ? 7000 : 3000);
+    }
+
+    // 🏢 المبنى 3D: الملف متشفّر على GitHub (private/almudhish-3d.bin)، والمفتاح في app_settings (key = "b3d")
+    // اللي بيقراه اللي داخل البرنامج بس. الملف = 12 بايت iv + البيانات + 16 بايت tag (AES-GCM)
+    async function open3d(ev) {
+      ev.preventDefault();
+      // التاب لازم يتفتح على طول مع الدوسة، وإلا المتصفح يمنعه
+      const w = window.open("", "_blank");
+      if (w) w.document.write('<p dir="rtl" style="font:20px Tahoma;text-align:center;margin-top:40vh">⏳ بنفتح المبنى...</p>');
+      try {
+        const [{ data, error }, res] = await Promise.all([
+          db.from("app_settings").select("value").eq("key", "b3d").maybeSingle(),
+          fetch("private/almudhish-3d.bin")
+        ]);
+        if (error || !data?.value?.k) throw new Error("مفتاح المبنى مش موجود");
+        if (!res.ok) throw new Error("ملف المبنى مش موجود");
+        const raw = new Uint8Array(await res.arrayBuffer());
+        const kb = Uint8Array.from(atob(data.value.k), c => c.charCodeAt(0));
+        const key = await crypto.subtle.importKey("raw", kb, "AES-GCM", false, ["decrypt"]);
+        const html = await crypto.subtle.decrypt({ name: "AES-GCM", iv: raw.slice(0, 12) }, key, raw.slice(12));
+        const url = URL.createObjectURL(new Blob([html], { type: "text/html" }));
+        if (w) w.location.href = url; else location.href = url;
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
+      } catch (e) {
+        if (w) w.close();
+        appToast("❌ المبنى 3D مافتحش: " + e.message, true);
+      }
     }
 
     async function saveTime(workerId) {
