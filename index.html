@@ -197,6 +197,7 @@
     /* زرار المبنى 3D: بيفتح الملف المشفّر private/almudhish-3d.bin جوه البرنامج (open3d و#v3d)، وبيظهر لكل اللي يشوف الساكنين (حتى اللي عنده عرض بس) */
     .btn3d { display: inline-block; padding: 10px 16px; background: #0f5f86; color: #fff; border-radius: 10px; text-decoration: none; font-weight: 700; margin-inline-start: auto; }
     .btn3d-eng { background: #8a5a2b; margin-inline-start: 0; }
+    .btn3d-map { background: #2f7d4a; margin-inline-start: 0; }
     @media (max-width: 700px) { .btn3d { width: 100%; text-align: center; margin: 0 0 4px; } }
     #v3d { position: fixed; inset: 0; z-index: 9999; background: #fff; display: flex; flex-direction: column; }
     #v3d[hidden] { display: none; }
@@ -1583,6 +1584,7 @@
     <h2>👷 الساكنين</h2>
     <a class="btn3d" href="#" onclick="open3d(event)" title="مبنى المدهش">🏢 السكن الأول 3D</a>
     <a class="btn3d btn3d-eng" href="#" onclick="open3d(event, 'eng')" title="الساكنين في DDD">🏢 سكن المهندسين 3D</a>
+    <a class="btn3d btn3d-map" href="#" onclick="open3d(event, 'map')" title="مكان كل سكن والمسافات">🗺️ خريطة السكنات</a>
     <div class="res-head-btns">
       <button onclick="document.getElementById('impFile').click()" style="background:#7c3aed">📥 استيراد من Excel</button>
       <button onclick="openAdd()" style="background:#16a34a">➕ إضافة ساكن</button>
@@ -6033,24 +6035,30 @@
         r.p.push([w.name || "", [w.job, w.country].filter(Boolean).join(" · "), w.bed_no || ""]);
       });
       Object.values(rooms).forEach(r => r.p.sort((a, b) => String(a[2]).localeCompare(String(b[2]), "ar", { numeric: true }) || a[0].localeCompare(b[0], "ar")));
+      // عدد الساكنين والسراير في كل سكن (للخريطة)، وDDD لوحده لأنه سكن المهندسين
+      const tot = {};
+      Object.values(roomsInfo || {}).forEach(r => { const k = r.room === "DDD" && r.building === B ? "DDD" : r.building; if (!k) return; (tot[k] = tot[k] || [0, 0])[1] += +r.beds || 0; if (k === "DDD") (tot[B] = tot[B] || [0, 0])[1] += +r.beds || 0; });
+      workers.filter(w => w.building).forEach(w => { (tot[w.building] = tot[w.building] || [0, 0])[0]++; if (w.building === B && w.room === "DDD") (tot.DDD = tot.DDD || [0, 0])[0]++; });
       const at = "النهارده " + new Date().toLocaleTimeString("ar-EG", { hour: "numeric", minute: "2-digit" });
-      const js = JSON.stringify({ at, rooms }).replace(/</g, "\\u003c");
+      const js = JSON.stringify({ at, rooms, tot }).replace(/</g, "\\u003c");
       return html.replace("<head>", "<head><script>window.SAKAN=" + js + "<\/script>");
     }
 
     // بيفتح المبنى جوه البرنامج نفسه: شاشة كاملة فوق الصفحة (#v3d) وفيها iframe، و«✖ ارجع للبرنامج» بيقفلها
     // سكن المهندسين: ملف تاني متشفّر بنفس المفتاح، والساكنين بتوعه هم اللي في DDD (السكن الأول)
-    const B3D = { b1: { f: "private/almudhish-3d.bin", t: "السكن الأول 3D" }, eng: { f: "private/engineers-3d.bin", t: "سكن المهندسين 3D" } };
+    const B3D = { b1: { f: "private/almudhish-3d.bin", t: "السكن الأول 3D" }, eng: { f: "private/engineers-3d.bin", t: "سكن المهندسين 3D" }, map: { f: "private/map.bin", t: "خريطة السكنات", i: "🗺️" } };
     const b3dCache = {}; // الملفات بعد فك التشفير، عشان المرة التانية تفتح على طول
-    async function open3d(ev, which = "b1") {
+    // الخريطة بتنادي swap3d عشان تفتح مبنى مكانها في نفس الشاشة
+    function swap3d(which) { if (B3D[which]) open3d(null, which, true); }
+    async function open3d(ev, which = "b1", swap = false) {
       const B = B3D[which];
-      ev.preventDefault();
+      ev?.preventDefault();
       const box = document.getElementById("v3d"), msg = document.getElementById("v3dMsg");
-      if (!box.hidden) return;
-      document.getElementById("v3dTitle").textContent = "🏢 " + B.t;
-      box.hidden = false; msg.hidden = false; msg.textContent = "⏳ بنفتح المبنى...";
+      if (!box.hidden && !swap) return;
+      document.getElementById("v3dTitle").textContent = (B.i || "🏢") + " " + B.t;
+      box.hidden = false; msg.hidden = false; msg.textContent = "⏳ بنفتح " + B.t.replace(" 3D", "") + "...";
       // زرار الرجوع في الموبايل يقفل المبنى بدل ما يخرج من البرنامج
-      history.pushState({ v3d: 1 }, "");
+      if (!swap) history.pushState({ v3d: 1 }, "");
       document.body.style.overflow = "hidden";
       try {
         if (!b3dCache[which]) {
