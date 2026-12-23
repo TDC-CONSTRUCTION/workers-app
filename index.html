@@ -6012,6 +6012,23 @@
 
     // 🏢 المبنى 3D: الملف متشفّر على GitHub (private/almudhish-3d.bin)، والمفتاح في app_settings (key = "b3d")
     // اللي بيقراه اللي داخل البرنامج بس. الملف = 12 بايت iv + البيانات + 16 بايت tag (AES-GCM)
+    // بيحط في ملف المبنى (قبل ما يفتح) عدد السراير وأسماء الساكنين في كل شقة من السكن الأول، من البرنامج دلوقتي.
+    // الملف بيقرا window.SAKAN، ولو مش موجود (الساكنين لسه ماحمّلوش أو مفيش صلاحية) بيفضل على أرقامه القديمة
+    function with3dPeople(html) {
+      const B = "السكن الأول";
+      if (!workers.length) return html;
+      const rooms = {};
+      Object.values(roomsInfo || {}).forEach(r => { if (r.building === B) rooms[r.room] = { b: +r.beds || 0, p: [] }; });
+      workers.filter(w => w.building === B && w.room).forEach(w => {
+        const r = rooms[w.room] = rooms[w.room] || { b: 0, p: [] };
+        r.p.push([w.name || "", [w.job, w.country].filter(Boolean).join(" · "), w.bed_no || ""]);
+      });
+      Object.values(rooms).forEach(r => r.p.sort((a, b) => String(a[2]).localeCompare(String(b[2]), "ar", { numeric: true }) || a[0].localeCompare(b[0], "ar")));
+      const at = "النهارده " + new Date().toLocaleTimeString("ar-EG", { hour: "numeric", minute: "2-digit" });
+      const js = JSON.stringify({ at, rooms }).replace(/</g, "\\u003c");
+      return html.replace("<head>", "<head><script>window.SAKAN=" + js + "<\/script>");
+    }
+
     async function open3d(ev) {
       ev.preventDefault();
       // التاب لازم يتفتح على طول مع الدوسة، وإلا المتصفح يمنعه
@@ -6028,7 +6045,7 @@
         const kb = Uint8Array.from(atob(data.value.k), c => c.charCodeAt(0));
         const key = await crypto.subtle.importKey("raw", kb, "AES-GCM", false, ["decrypt"]);
         const html = await crypto.subtle.decrypt({ name: "AES-GCM", iv: raw.slice(0, 12) }, key, raw.slice(12));
-        const url = URL.createObjectURL(new Blob([html], { type: "text/html" }));
+        const url = URL.createObjectURL(new Blob([with3dPeople(new TextDecoder().decode(html))], { type: "text/html" }));
         if (w) w.location.href = url; else location.href = url;
         setTimeout(() => URL.revokeObjectURL(url), 60000);
       } catch (e) {
