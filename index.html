@@ -196,6 +196,7 @@
     .res-head-btns { display: flex; gap: 8px; flex-wrap: wrap; }
     /* زرار المبنى 3D: بيفتح الملف المشفّر private/almudhish-3d.bin جوه البرنامج (open3d و#v3d)، وبيظهر لكل اللي يشوف الساكنين (حتى اللي عنده عرض بس) */
     .btn3d { display: inline-block; padding: 10px 16px; background: #0f5f86; color: #fff; border-radius: 10px; text-decoration: none; font-weight: 700; margin-inline-start: auto; }
+    .btn3d-eng { background: #8a5a2b; margin-inline-start: 0; }
     @media (max-width: 700px) { .btn3d { width: 100%; text-align: center; margin: 0 0 4px; } }
     #v3d { position: fixed; inset: 0; z-index: 9999; background: #fff; display: flex; flex-direction: column; }
     #v3d[hidden] { display: none; }
@@ -1581,6 +1582,7 @@
   <div class="res-head">
     <h2>👷 الساكنين</h2>
     <a class="btn3d" href="#" onclick="open3d(event)" title="مبنى المدهش">🏢 السكن الأول 3D</a>
+    <a class="btn3d btn3d-eng" href="#" onclick="open3d(event, 'eng')" title="الساكنين في DDD">🏢 سكن المهندسين 3D</a>
     <div class="res-head-btns">
       <button onclick="document.getElementById('impFile').click()" style="background:#7c3aed">📥 استيراد من Excel</button>
       <button onclick="openAdd()" style="background:#16a34a">➕ إضافة ساكن</button>
@@ -6037,34 +6039,38 @@
     }
 
     // بيفتح المبنى جوه البرنامج نفسه: شاشة كاملة فوق الصفحة (#v3d) وفيها iframe، و«✖ ارجع للبرنامج» بيقفلها
-    let b3dCache = null; // الملف بعد فك التشفير، عشان المرة التانية تفتح على طول
-    async function open3d(ev) {
+    // سكن المهندسين: ملف تاني متشفّر بنفس المفتاح، والساكنين بتوعه هم اللي في DDD (السكن الأول)
+    const B3D = { b1: { f: "private/almudhish-3d.bin", t: "السكن الأول 3D" }, eng: { f: "private/engineers-3d.bin", t: "سكن المهندسين 3D" } };
+    const b3dCache = {}; // الملفات بعد فك التشفير، عشان المرة التانية تفتح على طول
+    async function open3d(ev, which = "b1") {
+      const B = B3D[which];
       ev.preventDefault();
       const box = document.getElementById("v3d"), msg = document.getElementById("v3dMsg");
       if (!box.hidden) return;
+      document.getElementById("v3dTitle").textContent = "🏢 " + B.t;
       box.hidden = false; msg.hidden = false; msg.textContent = "⏳ بنفتح المبنى...";
       // زرار الرجوع في الموبايل يقفل المبنى بدل ما يخرج من البرنامج
       history.pushState({ v3d: 1 }, "");
       document.body.style.overflow = "hidden";
       try {
-        if (!b3dCache) {
+        if (!b3dCache[which]) {
           const [{ data, error }, res] = await Promise.all([
             db.from("app_settings").select("value").eq("key", "b3d").maybeSingle(),
-            fetch("private/almudhish-3d.bin")
+            fetch(B.f)
           ]);
           if (error || !data?.value?.k) throw new Error("مفتاح المبنى مش موجود");
           if (!res.ok) throw new Error("ملف المبنى مش موجود");
           const raw = new Uint8Array(await res.arrayBuffer());
           const kb = Uint8Array.from(atob(data.value.k), c => c.charCodeAt(0));
           const key = await crypto.subtle.importKey("raw", kb, "AES-GCM", false, ["decrypt"]);
-          b3dCache = new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: raw.slice(0, 12) }, key, raw.slice(12)));
+          b3dCache[which] = new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: raw.slice(0, 12) }, key, raw.slice(12)));
         }
         if (box.hidden) return; // قفلها وهي بتحمّل
         // الأسماء والأعداد بتتحط من جديد كل مرة تفتح، عشان تبقى زي البرنامج دلوقتي
-        const url = URL.createObjectURL(new Blob([with3dPeople(b3dCache)], { type: "text/html" }));
+        const url = URL.createObjectURL(new Blob([with3dPeople(b3dCache[which])], { type: "text/html" }));
         // iframe جديد كل مرة: لو غيّرنا src بتاع نفس الـ iframe بيتسجّل في الرجوع، وزرار الرجوع يرجّع الـ iframe بدل ما يقفل
         const frame = document.createElement("iframe");
-        frame.id = "v3dFrame"; frame.title = "السكن الأول 3D";
+        frame.id = "v3dFrame"; frame.title = B.t;
         frame.onload = () => { msg.hidden = true; URL.revokeObjectURL(url); };
         frame.src = url;
         document.getElementById("v3dFrame")?.remove();
@@ -9627,7 +9633,7 @@
   </script>
 
 <div id="v3d" hidden>
-  <div class="v3d-bar"><b>🏢 السكن الأول 3D</b><button type="button" onclick="close3d()">✖ ارجع للبرنامج</button></div>
+  <div class="v3d-bar"><b id="v3dTitle">🏢 السكن الأول 3D</b><button type="button" onclick="close3d()">✖ ارجع للبرنامج</button></div>
   <p id="v3dMsg"></p>
 </div>
 </body>
