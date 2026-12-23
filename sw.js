@@ -1,6 +1,6 @@
 // نسخة البرنامج على الجهاز: بيفتح أسرع، وبيفتح حتى لو النت ضعيف
 // البيانات (Supabase) مش بتتخزن هنا أبدًا — بتيجي من السيرفر كل مرة
-const CACHE = "sakan-v1";
+const CACHE = "sakan-v2";
 const SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icons/icon-192.png", "./icons/icon-512.png"];
 const CDN = ["cdn.jsdelivr.net", "cdnjs.cloudflare.com"];
 
@@ -16,7 +16,8 @@ self.addEventListener("fetch", e => {
   const url = new URL(req.url);
   // البرنامج نفسه: من النت الأول (عشان أي تعديل يوصل على طول)، ولو مفيش نت من النسخة اللي على الجهاز
   if (url.origin === self.location.origin) {
-    e.respondWith(fetch(req).then(res => {
+    // no-cache: يسأل السيرفر كل مرة لو الملف اتغيّر، بدل ما المتصفح يرجّع نسخة قديمة لحد 10 دقايق
+    e.respondWith(fetch(req, { cache: "no-cache" }).then(res => {
       if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); }
       return res;
     }).catch(() => caches.match(req).then(r => r || caches.match("./index.html"))));

@@ -6065,7 +6065,7 @@
         if (!b3dCache[which]) {
           const [{ data, error }, res] = await Promise.all([
             db.from("app_settings").select("value").eq("key", "b3d").maybeSingle(),
-            fetch(B.f)
+            fetch(B.f, { cache: "no-cache" })
           ]);
           if (error || !data?.value?.k) throw new Error("مفتاح المبنى مش موجود");
           if (!res.ok) throw new Error("ملف المبنى مش موجود");
