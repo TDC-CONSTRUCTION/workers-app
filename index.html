@@ -6040,7 +6040,14 @@
       Object.values(roomsInfo || {}).forEach(r => { const k = r.room === "DDD" && r.building === B1 ? "DDD" : r.building; if (!k) return; (tot[k] = tot[k] || [0, 0])[1] += +r.beds || 0; if (k === "DDD") (tot[B1] = tot[B1] || [0, 0])[1] += +r.beds || 0; });
       workers.filter(w => w.building).forEach(w => { (tot[w.building] = tot[w.building] || [0, 0])[0]++; if (w.building === B1 && w.room === "DDD") (tot.DDD = tot.DDD || [0, 0])[0]++; });
       const at = "النهارده " + new Date().toLocaleTimeString("ar-EG", { hour: "numeric", minute: "2-digit" });
-      const js = JSON.stringify({ at, rooms, tot }).replace(/</g, "\\u003c");
+      // السكن الثاني بيترسم جنب السكن الأول: كل حرف في رقم الأوضة (101A) مبنى لوحده، فبنبعت لكل مبنى [عدد الأوض، الساكنين، السراير]
+      const r2 = {};
+      if (B === B1) {
+        const L = r => (String(r).match(/[A-Z]$/i) || [""])[0].toUpperCase();
+        Object.values(roomsInfo || {}).forEach(r => { if (r.building !== "السكن الثاني") return; const k = L(r.room); if (!k) return; const v = r2[k] = r2[k] || [0, 0, 0]; v[0]++; v[2] += +r.beds || 0; });
+        workers.filter(w => w.building === "السكن الثاني").forEach(w => { const k = L(w.room); if (k && r2[k]) r2[k][1]++; });
+      }
+      const js = JSON.stringify({ at, rooms, tot, r2 }).replace(/</g, "\\u003c");
       return html.replace("<head>", "<head><script>window.SAKAN=" + js + "<\/script>");
     }
 
