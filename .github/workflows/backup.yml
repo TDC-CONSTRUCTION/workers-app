@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: read
+  actions: read   # عشان ينزّل النسخة السابقة
 
 concurrency:
   group: backup
@@ -46,6 +47,17 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+
+      - name: تنزيل النسخة السابقة (عشان مننزّلش كل الملفات من Supabase تاني)
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ID=$(gh run list -R "$GITHUB_REPOSITORY" --workflow backup.yml --branch main --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+          [ -n "$ID" ] || { echo "مفيش نسخة سابقة"; exit 0; }
+          gh run download "$ID" -R "$GITHUB_REPOSITORY" --pattern 'backup-*' --dir "$RUNNER_TEMP/prev"
+          FILE=$(find "$RUNNER_TEMP/prev" -name '*.tar.gz.gpg' | head -1)
+          [ -z "$FILE" ] || echo "PREV_BACKUP=$FILE" >> "$GITHUB_ENV"
 
       - name: عمل النسخة وتشفيرها
         env:

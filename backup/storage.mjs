@@ -1,11 +1,13 @@
 // نسخ صور الإقامة وملفات المعدات من Supabase Storage وإرجاعها
-//   node backup/storage.mjs download <فولدر>   ← ينزّل كل الملفات
+//   node backup/storage.mjs download <فولدر> [فولدر النسخة السابقة]
+//        ← لو فيه نسخة سابقة: ياخد منها الملفات اللي ماتغيّرتش، وينزّل الجديد والمتغيّر بس
 //   node backup/storage.mjs upload   <فولدر>   ← يرجّع الملفات (بيستبدل الموجود)
 // محتاج: SUPABASE_URL و SUPABASE_SERVICE_ROLE_KEY
+import { createHash } from "node:crypto";
 import { mkdir, writeFile, readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
-const [, , mode, dir] = process.argv;
+const [, , mode, dir, prevDir] = process.argv;
 const BASE = (process.env.SUPABASE_URL || "").replace(/\/+$/, "");
 const KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
 const BUCKETS = (process.env.BUCKETS || "iqama,equipment").split(",").map(s => s.trim()).filter(Boolean);
@@ -46,7 +48,7 @@ async function listAll(bucket, prefix = "") {
     for (const it of items) {
       const path = prefix + it.name;
       if (it.id === null || it.id === undefined) out.push(...(await listAll(bucket, path + "/")) || []);
-      else out.push({ path, type: (it.metadata && it.metadata.mimetype) || "application/octet-stream", size: (it.metadata && it.metadata.size) || 0 });
+      else out.push({ path, type: (it.metadata && it.metadata.mimetype) || "application/octet-stream", size: (it.metadata && it.metadata.size) || 0, etag: (it.metadata && it.metadata.eTag) || "" });
     }
     if (items.length < 1000) return out;
   }
@@ -63,25 +65,45 @@ async function pool(items, fn) {
   }));
 }
 
+// الملف من النسخة السابقة، بس لو محتواه مطابق للموجود في Supabase (بصمة MD5 والحجم)
+// أي شك = null، يعني ينزّل من جديد
+async function fromPrevious(bucket, f) {
+  if (!prevDir) return null;
+  const md5 = f.etag.replace(/"/g, "").toLowerCase();
+  if (!/^[0-9a-f]{32}$/.test(md5)) return null;
+  try {
+    const buf = await readFile(join(prevDir, bucket, f.path));
+    if (buf.length !== f.size) return null;
+    return createHash("md5").update(buf).digest("hex") === md5 ? buf : null;
+  } catch { return null; }
+}
+
 if (mode === "download") {
   const manifest = {};
+  let reused = 0, fetched = 0, bytes = 0;
   for (const bucket of BUCKETS) {
     const files = await listAll(bucket);
     if (files === null) { console.log(`⚠️ bucket ${bucket} مش موجود — اتخطّى`); continue; }
     console.log(`${bucket}: ${files.length} ملف`);
     await pool(files, async f => {
-      const res = await api(`/storage/v1/object/${bucket}/${enc(f.path)}`);
-      if (!res.ok) throw new Error(`download ${bucket}/${f.path}: ${res.status}`);
+      let buf = await fromPrevious(bucket, f);
+      if (buf) reused++;
+      else {
+        const res = await api(`/storage/v1/object/${bucket}/${enc(f.path)}`);
+        if (!res.ok) throw new Error(`download ${bucket}/${f.path}: ${res.status}`);
+        buf = Buffer.from(await res.arrayBuffer());
+        fetched++; bytes += buf.length;
+      }
       const file = join(dir, bucket, f.path);
       await mkdir(dirname(file), { recursive: true });
-      await writeFile(file, Buffer.from(await res.arrayBuffer()));
+      await writeFile(file, buf);
     });
     manifest[bucket] = files;
   }
   await mkdir(dir, { recursive: true });
   await writeFile(join(dir, "manifest.json"), JSON.stringify(manifest, null, 1));
   const total = Object.values(manifest).reduce((s, f) => s + f.length, 0);
-  console.log(`✅ اتنزّل ${total} ملف`);
+  console.log(`✅ النسخة فيها ${total} ملف: ${reused} من النسخة السابقة، و${fetched} اتنزّلوا من Supabase (${(bytes / 1e6).toFixed(1)} ميجا)`);
 }
 
 if (mode === "upload") {
