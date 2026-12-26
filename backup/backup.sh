@@ -2,6 +2,7 @@
 # عمل نسخة احتياطية مشفّرة: قاعدة البيانات + صور الإقامة + ملفات المعدات
 #   backup/backup.sh <اسم الملف بدون امتداد>
 # محتاج: SUPABASE_DB_URL و SUPABASE_URL و SUPABASE_SERVICE_ROLE_KEY و BACKUP_PASSWORD
+# اختياري: PREV_BACKUP = ملف النسخة السابقة (.tar.gz.gpg) عشان مننزّلش الملفات اللي ماتغيّرتش تاني
 # الناتج: <الاسم>.tar.gz.gpg (ميتفتحش غير بالباسورد)
 set -euo pipefail
 
@@ -58,7 +59,17 @@ for t in workers timesheet; do
 done
 
 echo "🖼️ الصور والملفات..."
-node "$(dirname "$0")/storage.mjs" download "$WORK/out/storage"
+PREV=""
+if [ -n "${PREV_BACKUP:-}" ] && [ -f "$PREV_BACKUP" ]; then
+  mkdir -p "$WORK/prev"
+  if gpg --batch --yes --quiet --pinentry-mode loopback --passphrase "$BACKUP_PASSWORD" -d -o "$WORK/prev.tar.gz" "$PREV_BACKUP" \
+     && tar xzf "$WORK/prev.tar.gz" -C "$WORK/prev" && [ -d "$WORK/prev/storage" ]; then
+    PREV="$WORK/prev/storage"
+  fi
+  rm -f "$WORK/prev.tar.gz"
+fi
+[ -n "$PREV" ] || echo "::warning::مفيش نسخة سابقة تنفع — هينزّل كل الملفات من Supabase المرة دي"
+node "$(dirname "$0")/storage.mjs" download "$WORK/out/storage" ${PREV:+"$PREV"}
 
 date -u +"%Y-%m-%dT%H:%M:%SZ" > "$WORK/out/created_at.txt"
 tar czf "$WORK/backup.tar.gz" -C "$WORK/out" .
