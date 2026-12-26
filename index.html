@@ -1583,7 +1583,7 @@
   <section id="page-residents" class="page">
   <div class="res-head">
     <h2>👷 الساكنين</h2>
-    <a class="btn3d" href="#" onclick="open3d(event, 'map')" title="السكن الأول وسكن المهندسين والسكن الثالث، 3D وعلى الخريطة">🏢 المباني 3D</a>
+    <a class="btn3d" href="#" onclick="open3d(event, 'map')" title="السكن الأول والثاني وسكن المهندسين والسكن الثالث، 3D وعلى الخريطة">🏢 المباني 3D</a>
     <div class="res-head-btns">
       <button onclick="document.getElementById('impFile').click()" style="background:#7c3aed">📥 استيراد من Excel</button>
       <button onclick="openAdd()" style="background:#16a34a">➕ إضافة ساكن</button>
@@ -6025,7 +6025,7 @@
     // بيحط في ملف المبنى (قبل ما يفتح) عدد السراير وأسماء الساكنين في كل شقة من السكن الأول، من البرنامج دلوقتي.
     // الملف بيقرا window.SAKAN، ولو مش موجود (الساكنين لسه ماحمّلوش أو مفيش صلاحية) بيفضل على أرقامه القديمة
     // B = السكن اللي أوضه وأسماؤه بتتبعت للمبنى (السكن الأول فيه DDD = سكن المهندسين)
-    function with3dPeople(html, B = "السكن الأول") {
+    function with3dPeople(html, B = "السكن الأول", view = "") {
       const B1 = "السكن الأول";
       if (!workers.length) return html;
       const rooms = {};
@@ -6048,13 +6048,13 @@
         workers.filter(w => w.building === "السكن الثاني").forEach(w => { const k = L(w.room); if (k && r2[k]) r2[k][1]++; if (m2[w.room]) m2[w.room][0]++; });
       }
       const js = JSON.stringify({ at, rooms, tot, r2, m2 }).replace(/</g, "\\u003c");
-      return html.replace("<head>", "<head><script>window.SAKAN=" + js + "<\/script>");
+      return html.replace("<head>", "<head><script>window.SAKAN=" + js + (view ? ";window.START3D=" + JSON.stringify(view) : "") + "<\/script>");
     }
 
     // بيفتح المبنى جوه البرنامج نفسه: شاشة كاملة فوق الصفحة (#v3d) وفيها iframe، و«✖ ارجع للبرنامج» بيقفلها
     // سكن المهندسين: ملف تاني متشفّر بنفس المفتاح، والساكنين بتوعه هم اللي في DDD (السكن الأول)
-    const B3D = { b1: { f: "private/almudhish-3d.bin", t: "السكن الأول 3D" }, eng: { f: "private/engineers-3d.bin", t: "سكن المهندسين 3D" }, b3: { f: "private/third-3d.bin", t: "السكن الثالث 3D" }, map: { f: "private/map.bin", t: "المباني", i: "🗺️" } };
-    const b3dCache = {}; // الملفات بعد فك التشفير، عشان المرة التانية تفتح على طول
+    const B3D = { b1: { f: "private/almudhish-3d.bin", t: "السكن الأول 3D" }, b2: { f: "private/almudhish-3d.bin", t: "السكن الثاني 3D", v: "s2" }, eng: { f: "private/engineers-3d.bin", t: "سكن المهندسين 3D" }, b3: { f: "private/third-3d.bin", t: "السكن الثالث 3D" }, map: { f: "private/map.bin", t: "المباني", i: "🗺️" } };
+    const b3dCache = {}; // الملفات بعد فك التشفير {اسم الملف: {tag, html}}. بنسأل السيرفر كل مرة، ولو الملف متغيّرش (نفس الـ ETag) بنستعمل اللي عندنا
     // الخريطة بتنادي swap3d عشان تفتح مبنى مكانها في نفس الشاشة
     function swap3d(which) { if (B3D[which]) open3d(null, which, true); }
     async function open3d(ev, which = "b1", swap = false) {
@@ -6069,21 +6069,21 @@
       if (!swap) history.pushState({ v3d: 1 }, "");
       document.body.style.overflow = "hidden";
       try {
-        if (!b3dCache[which]) {
-          const [{ data, error }, res] = await Promise.all([
-            db.from("app_settings").select("value").eq("key", "b3d").maybeSingle(),
-            fetch(B.f, { cache: "no-cache" })
-          ]);
+        const old = b3dCache[B.f];
+        const res = await fetch(B.f, { cache: "no-cache" }).catch(e => { if (!old) throw e; });
+        const tag = res?.headers.get("etag");
+        if (!old || (res?.ok && !(tag && tag === old.tag))) {
+          const { data, error } = await db.from("app_settings").select("value").eq("key", "b3d").maybeSingle();
           if (error || !data?.value?.k) throw new Error("مفتاح المبنى مش موجود");
           if (!res.ok) throw new Error("ملف المبنى مش موجود");
           const raw = new Uint8Array(await res.arrayBuffer());
           const kb = Uint8Array.from(atob(data.value.k), c => c.charCodeAt(0));
           const key = await crypto.subtle.importKey("raw", kb, "AES-GCM", false, ["decrypt"]);
-          b3dCache[which] = new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: raw.slice(0, 12) }, key, raw.slice(12)));
+          b3dCache[B.f] = { tag, html: new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: raw.slice(0, 12) }, key, raw.slice(12))) };
         }
         if (box.hidden) return; // قفلها وهي بتحمّل
         // الأسماء والأعداد بتتحط من جديد كل مرة تفتح، عشان تبقى زي البرنامج دلوقتي
-        const url = URL.createObjectURL(new Blob([with3dPeople(b3dCache[which], which === "b3" ? "السكن الثالث" : "السكن الأول")], { type: "text/html" }));
+        const url = URL.createObjectURL(new Blob([with3dPeople(b3dCache[B.f].html, which === "b3" ? "السكن الثالث" : "السكن الأول", B.v)], { type: "text/html" }));
         // iframe جديد كل مرة: لو غيّرنا src بتاع نفس الـ iframe بيتسجّل في الرجوع، وزرار الرجوع يرجّع الـ iframe بدل ما يقفل
         const frame = document.createElement("iframe");
         frame.id = "v3dFrame"; frame.title = B.t;
