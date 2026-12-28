@@ -6079,7 +6079,38 @@
     // بيفتح المبنى جوه البرنامج نفسه: شاشة كاملة فوق الصفحة (#v3d) وفيها iframe، و«✖ ارجع للبرنامج» بيقفلها
     // سكن المهندسين: ملف تاني متشفّر بنفس المفتاح، والساكنين بتوعه هم اللي في DDD (السكن الأول)
     const B3D = { b1: { f: "private/almudhish-3d.bin", t: "السكن الأول 3D" }, b2: { f: "private/almudhish-3d.bin", t: "السكن الثاني 3D", v: "s2" }, eng: { f: "private/engineers-3d.bin", t: "سكن المهندسين 3D" }, b3: { f: "private/third-3d.bin", t: "السكن الثالث 3D" }, map: { f: "private/map.bin", t: "المباني", i: "🗺️" } };
+    // نسخة خفيفة (من غير صور الفيديو) لما يفتح شقة واحدة من «صورة الشقة»: 1.4 ميجا بدل 19، والصور بتيجي من rphLoad
+    const B3D_LITE = { b1: "private/almudhish-lite.bin", b3: "private/third-lite.bin" };
     const b3dCache = {}; // الملفات بعد فك التشفير {اسم الملف: {tag, html}}. بنسأل السيرفر كل مرة، ولو الملف متغيّرش (نفس الـ ETag) بنستعمل اللي عندنا
+    let b3dTurn = 0; // رقم آخر فتحة، عشان لو قفل أو فتح غيرها وهي بتحمّل
+    const b3dBusy = {}; // الملفات اللي بتتحمّل دلوقتي (لو اتطلب نفس الملف مرتين بينزل مرة واحدة)
+    function b3dLoad(f, onPct) {
+      const b = b3dBusy[f] = b3dBusy[f] || { cb: [] };
+      if (onPct) { b.cb.push(onPct); if (b.pc) onPct(b.pc); }
+      b.p = b.p || (async () => {
+        const old = b3dCache[f];
+        const res = await fetch(f, { cache: "no-cache" }).catch(e => { if (!old) throw e; });
+        const tag = res?.headers.get("etag");
+        if (old && (!res?.ok || (tag && tag === old.tag))) return old.html;
+        if (!res.ok) throw new Error("ملف المبنى مش موجود");
+        // التحميل حتة حتة عشان نكتب وصل كام في المية
+        const all = +res.headers.get("content-length") || 0, parts = [], rd = res.body.getReader();
+        let got = 0;
+        for (let x; !(x = await rd.read()).done;) {
+          parts.push(x.value); got += x.value.length;
+          const pc = all ? Math.min(99, Math.floor(got / all * 100)) : 0;
+          if (pc > (b.pc || 0)) { b.pc = pc; b.cb.forEach(c => c(pc)); }
+        }
+        const raw = new Uint8Array(await new Blob(parts).arrayBuffer());
+        const { data, error } = await db.from("app_settings").select("value").eq("key", "b3d").maybeSingle();
+        if (error || !data?.value?.k) throw new Error("مفتاح المبنى مش موجود");
+        const key = await crypto.subtle.importKey("raw", Uint8Array.from(atob(data.value.k), c => c.charCodeAt(0)), "AES-GCM", false, ["decrypt"]);
+        const html = new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: raw.slice(0, 12) }, key, raw.slice(12)));
+        b3dCache[f] = { tag, html };
+        return html;
+      })().finally(() => { delete b3dBusy[f]; });
+      return b.p;
+    }
     // الخريطة بتنادي swap3d عشان تفتح مبنى مكانها في نفس الشاشة
     function swap3d(which) { if (B3D[which]) open3d(null, which, true); }
     // go = رقم الوحدة اللي تتفتح على طول (من زرار «صورة الشقة»)
@@ -6090,34 +6121,27 @@
       if (!box.hidden && !swap) return;
       document.getElementById("v3dTitle").textContent = (B.i || "🏢") + " " + (go ? "وحدة \u2066" + go + "\u2069" : B.t);
       document.getElementById("v3dAll").hidden = which === "map"; // من جوه أي مبنى ترجع لقايمة المباني
-      box.hidden = false; msg.hidden = false; msg.textContent = "⏳ بنفتح " + B.t.replace(" 3D", "") + "...";
+      box.hidden = false; msg.hidden = false; const me = ++b3dTurn, nm = go ? "وحدة \u2066" + go + "\u2069" : B.t.replace(" 3D", "");
+      msg.textContent = "⏳ بنفتح " + nm + "...";
       // زرار الرجوع في الموبايل يقفل المبنى بدل ما يخرج من البرنامج
       if (!swap) history.pushState({ v3d: 1 }, "");
       document.body.style.overflow = "hidden";
       try {
-        const old = b3dCache[B.f];
-        const res = await fetch(B.f, { cache: "no-cache" }).catch(e => { if (!old) throw e; });
-        const tag = res?.headers.get("etag");
-        if (!old || (res?.ok && !(tag && tag === old.tag))) {
-          const { data, error } = await db.from("app_settings").select("value").eq("key", "b3d").maybeSingle();
-          if (error || !data?.value?.k) throw new Error("مفتاح المبنى مش موجود");
-          if (!res.ok) throw new Error("ملف المبنى مش موجود");
-          const raw = new Uint8Array(await res.arrayBuffer());
-          const kb = Uint8Array.from(atob(data.value.k), c => c.charCodeAt(0));
-          const key = await crypto.subtle.importKey("raw", kb, "AES-GCM", false, ["decrypt"]);
-          b3dCache[B.f] = { tag, html: new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: raw.slice(0, 12) }, key, raw.slice(12))) };
-        }
+        const F = (go && B3D_LITE[which]) || B.f;
+        const html = await b3dLoad(F, pc => { if (me === b3dTurn) msg.textContent = `⏳ بنفتح ${nm}... ${pc}%`; });
+        if (me !== b3dTurn) return; // قفلها أو فتح مبنى تاني وهي بتحمّل
         if (box.hidden) return; // قفلها وهي بتحمّل
         // الأسماء والأعداد بتتحط من جديد كل مرة تفتح، عشان تبقى زي البرنامج دلوقتي
-        const url = URL.createObjectURL(new Blob([with3dPeople(b3dCache[B.f].html, which === "b3" ? "السكن الثالث" : "السكن الأول", B.v, go)], { type: "text/html" }));
+        const url = URL.createObjectURL(new Blob([with3dPeople(html, which === "b3" ? "السكن الثالث" : "السكن الأول", B.v, go)], { type: "text/html" }));
         // iframe جديد كل مرة: لو غيّرنا src بتاع نفس الـ iframe بيتسجّل في الرجوع، وزرار الرجوع يرجّع الـ iframe بدل ما يقفل
         const frame = document.createElement("iframe");
         frame.id = "v3dFrame"; frame.title = B.t;
-        frame.onload = () => { msg.hidden = true; URL.revokeObjectURL(url); };
+        frame.onload = () => { if (me === b3dTurn) msg.hidden = true; URL.revokeObjectURL(url); };
         frame.src = url;
         document.getElementById("v3dFrame")?.remove();
         box.insertBefore(frame, msg);
       } catch (e) {
+        if (me !== b3dTurn) return;
         close3d();
         appToast("❌ المبنى 3D مافتحش: " + e.message, true);
       }
@@ -6126,7 +6150,7 @@
       const box = document.getElementById("v3d");
       if (box.hidden) return;
       if (!fromBack && history.state && history.state.v3d) { history.back(); return; } // الرجوع هو اللي هيقفلها
-      box.hidden = true;
+      box.hidden = true; b3dTurn++;
       document.getElementById("v3dFrame")?.remove(); // بيوقف الـ 3D عشان مايسخّنش الموبايل
       document.body.style.overflow = document.getElementById("rph").hidden ? "" : "hidden";
     }
@@ -6184,6 +6208,7 @@
         if (rphNow !== me || box.hidden) return; // قفلها أو فتح وحدة تانية وهي بتحمّل
         if (!d) return draw(false, `<p class="rph-msg">📷 ${nm} دي لسه مفيش ليها صور.<br>أول ما الفيديو بتاعها يترسم، صورتها هتظهر هنا.</p>`);
         me.L = d.L;
+        b3dLoad(B3D_LITE[b === "السكن الثالث" ? "b3" : "b1"]).catch(() => {}); // بيجهّز الـ3D من دلوقتي عشان يفتح على طول
         const note = d.L.length < 2 ? `📷 ${nm} دي لسه متصورتش، فالرسم بالتقريب.` : d.src ? `الصور من شقة <bdi dir="ltr">${gmEsc(d.src)}</bdi>، لأن الشقتين نفس التقسيم. ${nm} دي نفسها لسه متصورتش.` : "الرسم والصور من الفيديو. دوس على أي صورة تكبّرها.";
         draw(true, `<div class="rph-top"><img src="${d.L[0][1]}" alt="${nm} من فوق" onclick="rphZoom(0)"></div><p class="rph-note">${note}</p>
           <div class="rph-grid">${d.L.slice(1).map((p, i) => `<button type="button" onclick="rphZoom(${i + 1})"><img src="${p[1]}" alt="" loading="lazy"><span>${gmEsc(p[0])}</span></button>`).join("")}</div>`);
