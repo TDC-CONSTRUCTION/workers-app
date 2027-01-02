@@ -3,18 +3,18 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>سجل العمالة</title>
+  <title>TDC Contracting</title>
   <!-- تسطيب البرنامج على الجهاز (PWA) -->
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@500;600;700&family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
   <meta name="theme-color" content="#0d3a30">
-  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
-  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/tdc-192.png">
+  <link rel="apple-touch-icon" href="icons/tdc-apple-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="سجل السكن">
+  <meta name="apple-mobile-web-app-title" content="TDC">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <style>
           /* فطار المجموعات */
@@ -270,7 +270,6 @@
     .rf-pick .chip { font-size: 13px; }
     .rf-pick .chip:not(.on) { text-decoration: line-through; color: #94a3b8; }
     .rf-mini { font-size: 13px; color: #334155; background: #f8fafc; border-radius: 8px; padding: 6px 10px; margin-top: 8px; line-height: 1.8; }
-    .rf-brand { font-size: 16px; color: #0d4a3a; margin-bottom: 8px; }
           /* صيانة السكن */
     #mntStats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 12px; }
     #mntStats .stat small { display: block; color: #64748b; font-size: 12px; }
@@ -1592,6 +1591,16 @@
     @media (max-width: 1100px) { .dg { grid-template-columns: 1fr 1fr; grid-template-rows: none; } .dg-side { grid-column: 1 / -1; grid-row: auto; } }
     @media (max-width: 1100px) and (min-width: 701px) { .dg .dash-tiles { grid-template-columns: 1fr 1fr; } }
     @media (max-width: 700px) { .dg { grid-template-columns: 1fr; } .dg-dial { grid-row: auto; } .dg-add { order: 2; } }
+    /* ===== لوجو TDC: رقم 1 للأبيض (الدخول والورق)، ورقم 2 للغامق والأيقونة ===== */
+    .tdc-login { background: #fff; color: #33473f; border-radius: 24px; padding: 26px 20px 20px; }
+    .tdc-login img { display: block; margin: 0 auto 12px; max-width: 70%; height: auto; } .tdc-login span { font-size: 19px; font-weight: 700; }
+    .brand-logo { background: none; box-shadow: none; } .brand-logo img { display: block; width: 100%; height: 100%; }
+    .brand b { font-size: 17px; line-height: 1.1; direction: ltr; text-align: right; } .brand small { display: block; font-size: 10.5px; white-space: nowrap; margin-top: 3px; }
+    @media (min-width: 801px) { body:not(.side-collapsed) .brand { box-sizing: border-box; flex: none; height: 93.47px; padding-inline: 0; gap: 8px; } }
+    .tdc-strip { display: none; }
+    @media (max-width: 800px) { .tdc-strip { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: #16231c; color: #d5e3dc; border-radius: 22px; padding: 14px 16px; margin-bottom: 14px; font-size: 14px; font-weight: 700; } }
+    .tdc-print { display: none; }
+    @media print { .tdc-print { display: flex !important; align-items: center; justify-content: space-between; border-bottom: 2px solid #206f45; padding-bottom: 8px; margin-bottom: 10px; color: #33473f; font-size: 14px; font-weight: 700; } .tdc-print img { width: 92px; height: 61px; } .tdc-strip { display: none; } }
     /* قايمة الموبايل: نفس الترتيب ونفس المكان، بشكل الشريط المدوّر */
     @media (max-width: 800px) { #sidebar { background: #fff; border-radius: 30px; box-shadow: none; } #sidebar .nav { color: #33473f; } #sidebar .nav .ni { background: #eef0ee; border-radius: 50%; } #sidebar .nav.active { background: #10231d; color: #fff; border-radius: 22px; box-shadow: none; } #sidebar .nav:hover { background: #eef0ee; color: #10231d; } #sidebar .nav.active:hover { background: #10231d; color: #fff; } #sidebar .nav.logout { color: #b3190f; } #sidebar .nav.install { color: #0a7a57; } }
     @media (prefers-reduced-motion: reduce) { #dgArc, #dgKnob { transition: none; } }
@@ -1603,7 +1612,7 @@
 </head>
 <body>
 
-  <h1>سجل العمالة</h1>
+  <h1 class="tdc-login"><img src="icons/tdc-logo.svg" alt="TDC Contracting" width="230" height="152"><span>تطوير التقنية للمقاولات</span></h1>
   
   <!-- شاشة تسجيل الدخول -->
     <div id="loginBox">
@@ -1621,8 +1630,8 @@
   <div id="loadingBar">⏳ جاري تحميل البيانات... <button id="loadingDiag" hidden onclick="showNetDiag()">🩺 إيه اللي مأخّر؟</button></div>
       <nav id="sidebar">
     <div class="brand">
-      <span class="brand-logo">🏢</span>
-      <span class="brand-text"><b id="brandName">سجل السكن</b><small id="brandSub">إدارة السكن والمشروع</small></span>
+      <span class="brand-logo"><img src="icons/tdc-icon.svg" alt="" width="42" height="42"></span>
+      <span class="brand-text"><b id="brandName">TDC Contracting</b><small id="brandSub">تطوير التقنية للمقاولات</small></span>
       <button class="side-toggle" id="sideToggle" onclick="toggleSidebar()" title="ضم القائمة">⇥</button>
     </div>
     <button class="nav" data-page="dashboard" onclick="showPage('dashboard')"><span class="ni">📊</span>لوحة التحكم</button>
@@ -1734,6 +1743,7 @@
   <div id="workersList"></div>
          </section>
   <section id="page-dashboard" class="page" hidden>
+    <div class="tdc-strip"><img src="icons/tdc-logo-dark.svg" alt="TDC Contracting" width="136" height="52"><span>تطوير التقنية للمقاولات</span></div>
     <div class="dash-hero">
       <div>
         <h2>لوحة التحكم</h2>
@@ -2173,7 +2183,7 @@
     <div class="set-grid">
       <div class="set-card">
         <h3><span class="ic">🏢</span>البرنامج</h3>
-        <label>اسم البرنامج <input id="s_name" placeholder="سجل السكن"></label>
+        <label>اسم البرنامج <input id="s_name" placeholder="TDC Contracting"></label>
         <label>الوصف تحت الاسم <input id="s_sub" placeholder="إدارة السكن والمشروع"></label>
       </div>
       <div class="set-card">
@@ -2343,7 +2353,7 @@
   </div>
   <div id="iosBox" hidden onclick="if (event.target === this) this.hidden = true">
     <div>
-      <img src="icons/icon-192.png" alt="" width="64" height="64" style="margin:0 auto; border-radius:14px">
+      <img src="icons/tdc-192.png" alt="" width="64" height="64" style="margin:0 auto; border-radius:14px">
       <h3 style="margin:0; color:#0d4a3a">📲 سطّب البرنامج على الآيفون</h3>
       <ol>
         <li>افتح البرنامج من <b>Safari</b></li>
@@ -3157,7 +3167,7 @@
     // ===== الإعدادات =====
     let WARN_DAYS = 30;
     const DEFAULT_SETTINGS = {
-      name: "سجل السكن", sub: "إدارة السكن والمشروع",
+      name: "TDC Contracting", sub: "تطوير التقنية للمقاولات",
       breakfast: 3.5, lunch: 9, hours: 10, timeIn: "07:00", warnDays: 30,
       countries: ["هندي", "بنجلاديشي", "نيبالي", "باكستاني", "مصري", "يمني", "فلبيني"],
       sponsors: ["TDC", "Local Rental", "Contract Rental", "Talent House", "Saudi Reliance", "Alfauj"],
@@ -3579,6 +3589,9 @@
     // (قبل كده كانت بتستخبى بس ومكانها فاضل، فكان بيطلع ورق أبيض كتير)
     const PRINT_TARGETS = { "print-profile": "#profileBox", "print-report": "#reportOut", "print-gm": "#gmPrint", "print-page": ".page:not([hidden])" };
     let printCleanup = null;
+    const TDC_PRINT = document.createElement("div");
+    TDC_PRINT.className = "tdc-print";
+    TDC_PRINT.innerHTML = '<span>تطوير التقنية للمقاولات</span><img src="icons/tdc-logo.svg" alt="TDC Contracting">';
     function preparePrint(cls) {
       if (printCleanup) printCleanup();
       const target = document.querySelector(PRINT_TARGETS[cls]);
@@ -3591,8 +3604,10 @@
           }
         }
       }
+      if (target) target.prepend(TDC_PRINT);   // اللوجو فوق أي ورقة بتتطبع
       document.body.classList.add(cls);
       printCleanup = () => {
+        TDC_PRINT.remove();
         hidden.forEach(x => x.classList.remove("print-hide"));
         if (target) target.classList.remove("print-target");
         document.body.classList.remove(cls);
@@ -3995,7 +4010,7 @@
       }
       rfSyncSheets();
       const picker = `<div class="rf-pick no-print"><b>✔ الأقسام اللي تظهر:</b>${RF_SECS.filter(([k]) => h.includes(`data-rf="${k}"`)).map(([k, l]) => `<button class="chip ${rfOn.has(k) ? "on" : ""}" data-rfc="${k}" onclick="toggleRf('${k}')">${rfOn.has(k) ? "✔ " : ""}${l}</button>`).join("")}</div>`;
-      return picker + `<div class="rf-brand print-only"><b>${gmEsc(settings.name || "سجل السكن")}</b> — ${gmEsc(settings.sub || "")}</div>` + h +
+      return picker + h +
         `<p class="gm-hint no-print">💡 للحفظ PDF: دوس 🖨️ طباعة، واختار "Save as PDF" أو "حفظ كـ PDF".</p>`;
     }
 

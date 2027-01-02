@@ -1,7 +1,7 @@
 // نسخة البرنامج على الجهاز: بيفتح أسرع، وبيفتح حتى لو النت ضعيف
 // البيانات (Supabase) مش بتتخزن هنا أبدًا — بتيجي من السيرفر كل مرة
-const CACHE = "sakan-v2";
-const SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icons/icon-192.png", "./icons/icon-512.png"];
+const CACHE = "sakan-v3";
+const SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icons/tdc-192.png", "./icons/tdc-512.png", "./icons/tdc-logo.svg", "./icons/tdc-logo-dark.svg", "./icons/tdc-icon.svg"];
 const CDN = ["cdn.jsdelivr.net", "cdnjs.cloudflare.com"];
 
 self.addEventListener("install", e => {
