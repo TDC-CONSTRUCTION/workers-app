@@ -46,6 +46,7 @@ select item as "البند", case when ok then '✅' else '❌' end as "الحا
   (30, 'شركة المعدة', exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'equipment' and column_name = 'company')),
   (31, 'المشاهد بيشوف بس من غير تعديل',  to_regprocedure('public.app_can(text)') is not null and pg_get_functiondef('public.app_can(text)'::regprocedure) like '%مشاهد%'),
   (32, 'رقم لوحة المعدة', exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'equipment' and column_name = 'plate_no')),
-  (33, 'مفتاح المبنى 3D (بيفتح للي داخل البرنامج بس)', exists (select 1 from public.app_settings where key = 'b3d' and value ? 'k'))
+  (33, 'مفتاح المبنى 3D (بيفتح للي داخل البرنامج بس)', exists (select 1 from public.app_settings where key = 'b3d' and value ? 'k')),
+  (34, 'تاريخ مشي المعدة', exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'equipment' and column_name = 'left_at'))
 ) as t(n, item, ok)
 order by n;

@@ -251,6 +251,11 @@
     @media (max-width: 420px) { .ec-c { min-height: 52px; font-size: 9px; } .ec-c b { font-size: 12px; } }
     #elBox { position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 70; display: flex; align-items: center; justify-content: center; padding: 15px; }
     #elBox[hidden] { display: none; }
+    #eqLeftBox { position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 70; display: flex; align-items: center; justify-content: center; padding: 15px; }
+    #eqLeftBox[hidden], #eqStats[hidden] { display: none; }
+    #eqLeftBox form { background: white; border-radius: 16px; padding: 18px; width: 100%; max-width: 400px; box-sizing: border-box; display: grid; gap: 10px; }
+    #eqLeftBox h3, #eqLeftBox p { margin: 0; } #eqLeftBox h3 { color: #1e40af; } #eqLeftBox p, #eqLeftBox small { color: #475569; font-size: 14px; }
+    #eqLeftBox b { overflow-wrap: anywhere; } #eqLeftBox input { box-sizing: border-box; width: 100%; } #eqLeftBox form > div { display: flex; gap: 8px; flex-wrap: wrap; }
     #elForm { background: white; border-radius: 12px; padding: 18px; width: 100%; max-width: 440px; display: grid; gap: 10px; box-sizing: border-box; }
     #elForm h3 { margin: 0; color: #1e40af; }
     #elForm label { display: grid; gap: 4px; font-size: 14px; color: #475569; }
@@ -943,7 +948,7 @@
     body.ro .icon-btns .edit, body.ro .icon-btns .del, body.ro .res-head-btns, body.ro .tg-actions, body.ro .tg-edit,
     body.ro #tsMarkAll, body.ro .btn-in, body.ro .btn-x, body.ro .eq-addph, body.ro .el-add, body.ro .pf-actions button:not(.pf-close),
     body.ro .pf-iqama .btns, body.ro .pf-id .btns, body.ro .dl-pick, body.ro .dl-sug,
-    body.ro [onclick*="openAdd("], body.ro [onclick*="openEq()"], body.ro [onclick*="openCar()"], body.ro [onclick*="openMnt()"], body.ro [onclick*="openPu("],
+    body.ro [onclick*="openAdd("], body.ro [onclick*="openEq()"], body.ro [onclick*="openEqLeft("], body.ro [onclick*="eqBack("], body.ro [onclick*="openCar()"], body.ro [onclick*="openMnt()"], body.ro [onclick*="openPu("],
     body.ro [onclick*="openTgEdit"], body.ro [onclick*="openTgPick"], body.ro [onclick*="tgAddHere"], body.ro [onclick*="openArchive"], body.ro [onclick*="restoreWorker"],
     body.ro [onclick*="pfSetToday"], body.ro [onclick*="openDrvLink"], body.ro [onclick*="openMerge"], body.ro [onclick*="setMntStatus"], body.ro [onclick*="openDeptPick"],
     body.ro [onclick*="impFile"], body.ro [onclick*="gmImportFile"], body.ro [onclick*="mealAll"], body.ro [onclick*="mealRoomToggle"], body.ro [onclick*="mealAllRooms"],
@@ -1284,6 +1289,7 @@
     .eqs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(210px, 100%), 1fr)); gap: 10px; }
     .eqs-card { --c: #16a34a; --cb: #dcfce7; background: #fff; border: 1px solid #e5e7eb; border-right: 3px solid var(--c); border-radius: 10px; min-width: 0; overflow: hidden; }
     .eqs-card.s-warn { --c: #eab308; --cb: #fef3c7; } .eqs-card.s-bad { --c: #dc2626; --cb: #fee2e2; }
+    .eqs-card.s-gone { --c: #64748b; --cb: #e2e8f0; }
     .eqs-card.is-open { grid-column: 1 / -1; }
     #eq_plate_wrap[hidden] { display: none !important; }
     #eqList > div.eqs-group, #eqList > div.eqs-empty { background: transparent; padding: 0; border: 0; box-shadow: none; border-radius: 0; overflow: visible; }
@@ -2289,6 +2295,17 @@
       </ol>
       <button onclick="document.getElementById('iosBox').hidden = true" style="background:#1e40af">تمام</button>
     </div>
+  </div>
+  <div id="eqLeftBox" hidden onclick="if (event.target === this) closeEqLeft()">
+    <form onsubmit="event.preventDefault(); saveEqLeft()">
+      <h3>🚪 المعدة مشيت</h3>
+      <b id="eqLeftName" dir="auto"></b>
+      <label>مشيت يوم إيه؟ <input type="date" id="eqLeftDate" required></label>
+      <small id="eqLeftLast"></small>
+      <p>هتخرج من العدد والتنبيهات، والديزل والأوفر تايم بتاعها هيفضلوا في الحساب.</p>
+      <div><button type="submit">💾 احفظ التاريخ</button><button type="button" onclick="closeEqLeft()" style="background:#64748b">إلغاء</button></div>
+      <span id="eqLeftMsg" role="status"></span>
+    </form>
   </div>
   <div id="elBox" hidden onclick="if (event.target === this) closeEl()">
     <form id="elForm" onsubmit="event.preventDefault(); saveEl()">
@@ -3622,7 +3639,7 @@
       const lim = limit.toLocaleDateString("en-CA");
       const push = (kind, name, doc, date, holder) => { if (date && date <= lim) items.push({ kind, name, doc, date, holder }); };
       cars.forEach(c => { push("🚗 سيارة", (c.car_type || "سيارة") + " — " + c.plate, "الاستمارة", c.reg_expiry, c.driver); push("🚗 سيارة", (c.car_type || "سيارة") + " — " + c.plate, "التأمين", c.ins_expiry, c.driver); });
-      equipment.forEach(e => EQ_DOCS.filter(d => !d.num).forEach(d => push("🏗️ معدة", e.name, d.label, e[eqField(d)], e.driver)));
+      eqOn().forEach(e => EQ_DOCS.filter(d => !d.num).forEach(d => push("🏗️ معدة", e.name, d.label, e[eqField(d)], e.driver)));
       workers.forEach(w => push("👷 ساكن", w.name, "الإقامة", w.iqama_expiry, ""));
       return items.sort((a, b) => a.date.localeCompare(b.date));
     }
@@ -3682,7 +3699,7 @@
               ${stat(docs.filter(d => d.date < today).length, "⛔ منتهية", "#c0392b")}
               ${stat(docs.filter(d => d.date >= today).length, "⏳ هتخلص خلال " + WARN_DAYS + " يوم", "#b45309")}
               ${stat(cars.length, "🚗 سيارات")}
-              ${stat(equipment.length, "🏗️ معدات")}
+              ${stat(eqOn().length, "🏗️ معدات")}
             </div></div>
             <div class="rep-two">
               <div class="rep-sec"><h4>⚡ أكتر أوفر تايم</h4>${topOt.length ? tableHtml(["العامل", "أوفر تايم", "الساعات"], topOt.map(r => `<tr><td><b>${r.w.name}</b></td><td><span class="badge warn">${r.ot}</span></td><td>${r.hours}</td></tr>`)) : '<p class="rep-empty">مفيش أوفر تايم</p>'}</div>
@@ -3876,7 +3893,7 @@
         const by = {};
         el.filter(r => r.kind === "diesel").forEach(r => by[r.equipment_id] = (by[r.equipment_id] || 0) + elNum(r.qty));
         const topD = Object.entries(by).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([id, q]) => `${gmEsc((equipment.find(e => e.id == id) || {}).name || "-")} (${N(q)} لتر)`);
-        h += sec("🏗️", "المعدات", cards(stat(equipment.length, "🏗️ معدة"), stat(elFmt(t, "diesel"), "⛽ ديزل", "#c0392b"), stat(elFmt(t, "overtime"), "⏱️ أوفر تايم", "#16a34a"), stat(elFmt(t, "deduction"), "➖ خصم", "#b45309")) +
+        h += sec("🏗️", "المعدات", cards(stat(eqOn().length, "🏗️ معدة"), stat(elFmt(t, "diesel"), "⛽ ديزل", "#c0392b"), stat(elFmt(t, "overtime"), "⏱️ أوفر تايم", "#16a34a"), stat(elFmt(t, "deduction"), "➖ خصم", "#b45309")) +
           (topD.length ? `<div class="rf-mini"><b>أكتر ديزل:</b> ${topD.join("، ")}</div>` : ""));
         add("ديزل المعدات", elFmt(t, "diesel")); add("أوفر تايم المعدات", elFmt(t, "overtime")); add("خصم المعدات", elFmt(t, "deduction"));
       }
@@ -4101,7 +4118,7 @@
       const info = (label, value) => `<div><small>${label}</small><b>${value || "-"}</b></div>`;
 
       // المعدات والسيارات اللي بيسوقها
-      const myEq = equipment.filter(e => (e.driver || e.iqama_no) && driverWorker(e.driver, e.iqama_no) === w);
+      const myEq = eqOn().filter(e => (e.driver || e.iqama_no) && driverWorker(e.driver, e.iqama_no) === w);
       const myCars = cars.filter(c => (c.driver || c.driver_iqama) && driverWorker(c.driver, c.driver_iqama) === w);
       const vehicles = myEq.map(e => `<a onclick="navTo('eq', ${e.id})">🏗️ <b>${e.name}</b> ${eqState(e) === "bad" ? '<span class="badge bad">فيها مستند منتهي</span>' : eqState(e) === "warn" ? '<span class="badge warn">مستند قرب يخلص</span>' : ""}</a>`)
         .concat(myCars.map(c => `<a onclick="navTo('car', ${c.id})">🚗 <b>${c.car_type || "سيارة"}</b> <span class="plate">${c.plate}</span></a>`));
@@ -4304,7 +4321,7 @@
     }
     // ===== ربط السواقين اللي مش مربوطين (معدات وسيارات) =====
     function unlinkedDrivers() {
-      return equipment.filter(e => e.driver && !driverWorker(e.driver, e.iqama_no)).map(e => ({ type: "eq", id: e.id, title: "🏗️ " + e.name, driver: e.driver }))
+      return eqOn().filter(e => e.driver && !driverWorker(e.driver, e.iqama_no)).map(e => ({ type: "eq", id: e.id, title: "🏗️ " + e.name, driver: e.driver }))
         .concat(cars.filter(c => c.driver && !driverWorker(c.driver, c.driver_iqama)).map(c => ({ type: "car", id: c.id, title: "🚗 " + (c.car_type || "سيارة") + " · " + c.plate, driver: c.driver })));
     }
     // أقرب الساكنين للاسم المكتوب (كلمة كلمة، حتى لو ناقصة أو مكتوبة بشكل قريب)
@@ -4545,7 +4562,7 @@
               </div>
             </div>
             <div class="pf-card">
-              <h4>📋 البيانات ${pfStateLine(st)}</h4>
+              <h4>📋 البيانات ${e.left_at ? `<span class="badge" style="background:#e2e8f0; color:#334155">${leftTxt(e)}</span>` : pfStateLine(st)}</h4>
               <div class="pf-info">
                 ${pfInfo("اسم المعدة", e.name)}
                 ${pfInfo("النوع", k.label)}
@@ -4576,7 +4593,7 @@
             ${others.length ? `<div class="pf-files">${others.map(f => `<a onclick="openFile('${f.path}')">📎 ${f.name}</a>`).join("")}</div>` : '<p style="color:#64748b;margin:0">مفيش مرفقات تانية</p>'}
           </div>
           <div class="pf-actions no-print">
-            ${edit ? `<button onclick="closeProfile(); showPage('moves'); openEq(${e.id})" style="background:#e08a1e">✏️ تعديل البيانات</button>` : ""}
+            ${edit ? `<button onclick="closeProfile(); showPage('moves'); openEq(${e.id})" style="background:#e08a1e">✏️ تعديل البيانات</button>${eqLeftBtn(e)}` : ""}
             <button onclick="printWith('print-profile')" style="background:#1e40af">🖨️ طباعة الملف</button>
             <button class="pf-close pf-close-txt" onclick="navBack()" style="background:#64748b">إغلاق</button>
           </div>
@@ -6639,6 +6656,10 @@
     // الإقامة والرخصة وكارت المشغل: رقم — الباقي: تاريخ انتهاء
     const eqField = d => d.key + (d.num ? "_no" : "_expiry");
     let equipment = [];
+    // 🚪 المعدة اللي مشيت من المشروع: equipment.left_at = تاريخ المشي (فاضي = شغالة). بتخرج من العدد والتنبيهات، وتسجيلاتها بتفضل
+    const eqOn = () => equipment.filter(e => !e.left_at);
+    const eqGone = () => equipment.filter(e => e.left_at);
+    const leftTxt = e => "🚪 مشيت " + new Date(e.left_at + "T12:00:00").toLocaleDateString("ar-EG-u-nu-latn", { day: "numeric", month: "long", year: "numeric" });
     let editingEqId = null;
     let eqOtherFiles = [];
     let eqRemoved = [];
@@ -6992,7 +7013,8 @@
     function setEqTab(t) {
       eqTab = t;
       try { localStorage.setItem("eqTab", t); } catch (e) {}
-      if (t === "depts" || t === "month") eqDeptFilter = "";
+      if (t !== "all") eqDeptFilter = "";
+      if (t === "left") { eqFilter = eqKindFilter = eqCompanyFilter = eqRegFilter = "all"; document.getElementById("eqSearch").value = ""; }
       showEquipment();
       if (t === "month") loadEqMonth();
     }
@@ -7001,15 +7023,16 @@
     function renderEqTabs() {
       document.getElementById("eqTabs").innerHTML =
         `<button class="chip ${eqTab === "depts" ? "on" : ""}" onclick="setEqTab('depts')">🗂️ الأقسام</button>` +
-        `<button class="chip ${eqTab === "all" && !eqDeptFilter ? "on" : ""}" onclick="eqDeptFilter = ''; setEqTab('all')">🏗️ كل المعدات (${equipment.length})</button>` +
-        `<button class="chip ${eqTab === "month" ? "on" : ""}" onclick="setEqTab('month')">⛽ حساب الشهر</button>`;
+        `<button class="chip ${eqTab === "all" && !eqDeptFilter ? "on" : ""}" onclick="eqDeptFilter = ''; setEqTab('all')">🏗️ كل المعدات (${eqOn().length})</button>` +
+        `<button class="chip ${eqTab === "month" ? "on" : ""}" onclick="setEqTab('month')">⛽ حساب الشهر</button>` +
+        (eqGone().length || eqTab === "left" ? `<button class="chip ${eqTab === "left" ? "on" : ""}" onclick="setEqTab('left')">🚪 مشيت (${eqGone().length})</button>` : "");
       document.getElementById("eqDepts").hidden = eqTab !== "depts";
-      document.getElementById("eqAllView").hidden = eqTab !== "all";
+      document.getElementById("eqAllView").hidden = eqTab !== "all" && eqTab !== "left";
       document.getElementById("eqMonthView").hidden = eqTab !== "month";
       const ban = document.getElementById("eqDeptBanner");
       if (eqTab === "all" && eqDeptFilter) {
         const d = eqDeptFilter === "-" ? { name: "بدون قسم", icon: "❔", color: "#94a3b8" } : deptOf(eqDeptFilter);
-        const n = equipment.filter(e => eqDeptFilter === "-" ? !(e.department || "").trim() : e.department === eqDeptFilter).length;
+        const n = eqOn().filter(e => eqDeptFilter === "-" ? !(e.department || "").trim() : e.department === eqDeptFilter).length;
         ban.innerHTML = `<div class="dept-banner" style="--dc:${d.color}"><span style="font-size:26px">${d.icon}</span><b>قسم ${gmEsc(d.name)} <small style="color:#64748b; font-weight:normal">· ${n} معدة</small></b>
           ${eqDeptFilter !== "-" && canOpen("moves") ? `<button onclick="openDeptPick('${gmEsc(eqDeptFilter)}')" style="background:#16a34a">➕ ضيف معدات للقسم</button>` : ""}
           <button onclick="setEqTab('depts')" style="background:#eff6ff; color:#1e40af">↩️ كل الأقسام</button></div>`;
@@ -7030,9 +7053,9 @@
           <div class="db">${bad ? `<span class="badge bad">⛔ ${bad} منتهي</span>` : ""}${warn ? `<span class="badge warn">⏳ ${warn} قرب</span>` : ""}${list.length && !bad && !warn ? '<span class="badge ok">✅ الورق سليم</span>' : ""}</div>
         </div>`;
       };
-      const none = equipment.filter(e => !(e.department || "").trim());
+      const none = eqOn().filter(e => !(e.department || "").trim());
       box.innerHTML = (hasDeptCol() ? "" : '<div class="no-access" style="margin-bottom:12px; padding:16px"><b style="font-size:28px">🛠️</b>الأقسام محتاجة سطر SQL صغير في Supabase عشان تتحفظ. شغّله وبعدين اعمل refresh.</div>') +
-        `<div class="dept-grid">${deptList().map(d => card(d, equipment.filter(e => e.department === d.name), d.name)).join("")}
+        `<div class="dept-grid">${deptList().map(d => card(d, eqOn().filter(e => e.department === d.name), d.name)).join("")}
         ${none.length ? card({ name: "بدون قسم", icon: "❔", color: "#94a3b8" }, none, "-") : ""}</div>
         <p class="gm-hint">💡 دوس على أي قسم تشوف معداته. تحدد قسم المعدة من ✏️ تعديل، أو من جوه القسم بزرار "➕ ضيف معدات للقسم".</p>`;
     }
@@ -7048,7 +7071,7 @@
     }
     function renderDeptPick() {
       const q = document.getElementById("deptPickSearch").value.trim().toLowerCase();
-      const list = equipment.filter(e => !q || [e.name, e.driver].join(" ").toLowerCase().includes(q))
+      const list = eqOn().filter(e => !q || [e.name, e.driver].join(" ").toLowerCase().includes(q))
         .sort((a, b) => (deptPickSel.has(b.id) - deptPickSel.has(a.id)) || a.name.localeCompare(b.name));
       document.getElementById("deptPickList").innerHTML = list.map(e => `<label class="dp-row">
         <input type="checkbox" ${deptPickSel.has(e.id) ? "checked" : ""} onchange="this.checked ? deptPickSel.add(${e.id}) : deptPickSel.delete(${e.id})">
@@ -7094,7 +7117,7 @@
     function licOwner(no, exceptId, driver) {
       const n = normLic(no);
       if (!n) return null;
-      const list = equipment.filter(e => e.id !== exceptId && normLic(e.license_no) === n);
+      const list = eqOn().filter(e => e.id !== exceptId && normLic(e.license_no) === n);
       if (!list.length) return null;
       const other = list.find(e => !(driver && sameName(e.driver, driver)));
       return other ? { e: other, same: false } : { e: list[0], same: true };
@@ -7114,7 +7137,7 @@
     function eqLicDupIds() {
       return renderMemo("eqLicDup", () => {
         const by = {};
-        equipment.forEach(e => { const n = normLic(e.license_no); if (n) (by[n] = by[n] || []).push(e); });
+        eqOn().forEach(e => { const n = normLic(e.license_no); if (n) (by[n] = by[n] || []).push(e); });
         const ids = new Set();
         Object.values(by).forEach(l => {
           if (l.length < 2) return;
@@ -7129,7 +7152,8 @@
       renderEqTabs();
       const list = document.getElementById("eqList");
       // جوه قسم: كل الأرقام والأنواع بتاعة القسم بس
-      const base = equipment.filter(e => !eqDeptFilter || (eqDeptFilter === "-" ? !(e.department || "").trim() : e.department === eqDeptFilter));
+      const gone = eqTab === "left";
+      const base = (gone ? eqGone() : eqOn()).filter(e => !eqDeptFilter || (eqDeptFilter === "-" ? !(e.department || "").trim() : e.department === eqDeptFilter));
       const cnt = f => base.filter(e => eqState(e) === f).length;
       const dupIds = eqLicDupIds();
       const dupN = base.filter(e => dupIds.has(e.id)).length;
@@ -7159,13 +7183,16 @@
 
       // البحث والقوايم الأول، والأرقام بتتحسب منهم
       const q = document.getElementById("eqSearch").value.trim().toLowerCase();
+      const eqHit = e => searchNorm([e.name, e.driver, normIqama(e.iqama_no), e.license_no, e.operator_no, e.company, e.plate_no].join(" ")).includes(searchNorm(q));
+      const goneHits = q && !gone ? eqGone().filter(eqHit).length : 0;
       const pre = base
         .filter(e => eqKindFilter === "all" || eqKind(e).key === eqKindFilter)
         .filter(e => eqCompanyFilter === "all" || (eqCompanyFilter === "-" ? !(e.company || "").trim() : (e.company || "").trim() === eqCompanyFilter))
         .filter(e => eqFilter === "all" || (eqFilter === "dup" ? dupIds.has(e.id) : eqFilter === "nodrv" ? noDrv(e) : eqState(e) === eqFilter))
-        .filter(e => !q || searchNorm([e.name, e.driver, normIqama(e.iqama_no), e.license_no, e.operator_no, e.company, e.plate_no].join(" ")).includes(searchNorm(q)));
+        .filter(e => !q || eqHit(e));
       const rc = f => pre.filter(e => eqRegState(e) === f).length;
       const card = (f, cls, n, label) => `<button class="eqs-stat ${cls} ${eqRegFilter === f ? "on" : ""}" onclick="setEqRegFilter('${f}')"><span>${label}</span><b>${n}</b></button>`;
+      document.getElementById("eqStats").hidden = gone;
       document.getElementById("eqStats").innerHTML =
         card("all", "", pre.length, eqDeptFilter ? "معدات القسم" : "كل المعدات") +
         card("ok", "g", rc("ok"), "استمارة سارية") +
@@ -7174,13 +7201,14 @@
       // فلاتر جاية من لوحة التحكم أو الرخصة المتكررة: سطر صغير تقدر تشيله
       const oldF = { bad: "فيها مستند منتهي", warn: "مستند قرب يخلص", ok: "ورقها سليم", dup: "رخصة متكررة" }[eqFilter];
       document.getElementById("eqNote").innerHTML = (oldF ? `<button class="eqs-note" onclick="eqFilter = 'all'; showEquipment()">فلتر: ${oldF} ✖</button>` : "") +
-        (dupN && eqFilter !== "dup" ? `<button class="eqs-note r" onclick="setEqFilter('dup')">🪪 ${dupN} رخصة متكررة</button>` : "");
+        (dupN && eqFilter !== "dup" ? `<button class="eqs-note r" onclick="setEqFilter('dup')">🪪 ${dupN} رخصة متكررة</button>` : "") +
+        (goneHits ? `<button class="eqs-note" onclick="const v = document.getElementById('eqSearch').value; setEqTab('left'); document.getElementById('eqSearch').value = v; showEquipment()">🚪 ${goneHits} من اللي مشيوا فيها الكلمة دي</button>` : "");
 
       const result = pre.filter(e => eqRegFilter === "all" || eqRegState(e) === eqRegFilter);
       document.getElementById("eqCount").textContent = "العدد: " + result.length;
       renderDashDocs();
       if (equipment.length === 0) { list.innerHTML = "<div class='eqs-empty'>لا يوجد معدات بعد — دوس ➕ إضافة معدة</div>"; return; }
-      if (result.length === 0) { list.innerHTML = "<div class='eqs-empty'>لا يوجد نتائج</div>"; return; }
+      if (result.length === 0) { list.innerHTML = gone && !q ? "<div class='eqs-empty'>مفيش معدات مشيت. لما معدة تمشي، افتحها ودوس 🚪 المعدة مشيت</div>" : "<div class='eqs-empty'>لا يوجد نتائج</div>"; return; }
 
       // كروت متجمعة تحت اسم الشركة
       const groups = new Map();
@@ -7201,16 +7229,16 @@
     function toggleEqCard(id) { eqOpenId = eqOpenId === id ? null : id; showEquipment(); }
     function eqCardHtml(e) {
       const st = eqRegState(e), open = eqOpenId === e.id;
-      const reg = e.reg_expiry ? e.reg_expiry : "مفيش استمارة";
+      const reg = e.reg_expiry ? e.reg_expiry : "مفيش استمارة", edit = canOpen("moves");
       const url = e.photo && eqPhotoUrls[e.photo];
       const row = (l, v) => `<div><span>${l}</span><b>${v || "—"}</b></div>`;
-      return `<div class="eqs-card s-${st} ${open ? "is-open" : ""}">
+      return `<div class="eqs-card s-${e.left_at ? "gone" : st} ${open ? "is-open" : ""}">
         <div class="eqs-top" onclick="toggleEqCard(${e.id})">
           <div class="eqs-txt">
             <b class="eqs-name" dir="auto">${gmEsc(e.name || "-")}</b>
             <small>${eqKind(e).label}</small>
             <small dir="auto">${e.driver ? gmEsc(e.driver) + drvBadge(e.driver, e.iqama_no) : "بدون سائق"}</small>
-            <span class="eqs-reg">${reg}</span>
+            <span class="eqs-reg">${e.left_at ? leftTxt(e) : reg}</span>
           </div>
           <span class="eqs-thumb ${url ? "" : "kind"}">${url ? `<img src="${url}" alt="" loading="lazy" onclick="event.stopPropagation(); viewEqPhoto('${e.photo}')" title="كبّر الصورة">` : kindSvg(eqKind(e))}</span>
         </div>
@@ -7228,6 +7256,7 @@
           <div class="eqs-act">
             <button onclick="showEqProfile(${e.id})">👁️ الملف</button>
             <button class="edit" onclick="openEq(${e.id})">✏️ تعديل</button>
+            ${edit ? eqLeftBtn(e) : ""}
             <button class="del" onclick="deleteEq(${e.id})">🗑️</button>
           </div>
         </div>` : ""}
@@ -7558,9 +7587,55 @@
       loadEquipment();
     });
 
+    // ===== 🚪 المعدة مشيت / رجعت =====
+    const eqLeftBtn = e => e.left_at
+      ? `<button onclick="openEqLeft(${e.id})" style="background:#64748b">📅 تاريخ المشي</button><button onclick="eqBack(${e.id})" style="background:#16a34a">↩️ رجعت المشروع</button>`
+      : `<button onclick="openEqLeft(${e.id})" style="background:#64748b">🚪 المعدة مشيت</button>`;
+    let eqLeftId = null;
+    const closeEqLeft = () => { document.getElementById("eqLeftBox").hidden = true; };
+    async function openEqLeft(id) {
+      const e = equipment.find(x => x.id === id);
+      if (!e) return;
+      eqLeftId = id;
+      const inp = document.getElementById("eqLeftDate"), last = document.getElementById("eqLeftLast");
+      document.getElementById("eqLeftName").textContent = e.name;
+      inp.max = todayIso();
+      inp.value = e.left_at || todayIso();
+      last.textContent = "";
+      document.getElementById("eqLeftMsg").textContent = "";
+      document.getElementById("eqLeftBox").hidden = false;
+      const { data } = await db.from("equipment_log").select("log_date").eq("equipment_id", id).order("log_date", { ascending: false }).limit(1);
+      if (eqLeftId === id && data && data.length) last.textContent = "آخر ديزل أو أوفر تايم متسجّل ليها: " + data[0].log_date;
+    }
+    async function setEqLeft(id, row, ok) {
+      const { error } = await db.from("equipment").update(row).eq("id", id);
+      if (error) return /left_at/.test(error.message) ? "محتاج سطر SQL صغير في Supabase (خانة left_at)" : error.message;
+      closeEqLeft();
+      await loadEquipment();
+      renderDashDocs();
+      if (eqTab === "month") renderEqMonth();
+      if (!document.getElementById("profileBox").hidden) showEqProfile(id);
+      appToast(ok);
+      return "";
+    }
+    async function saveEqLeft() {
+      const d = document.getElementById("eqLeftDate").value, msg = document.getElementById("eqLeftMsg");
+      if (!d || d > todayIso()) { msg.textContent = "اختار يوم النهارده أو قبله."; return; }
+      msg.textContent = "⏳ جاري الحفظ...";
+      const err = await setEqLeft(eqLeftId, { left_at: d }, "🚪 المعدة اتنقلت لقايمة «مشيت»");
+      msg.textContent = err ? "❌ محصلش حفظ: " + err : "";
+    }
+    async function eqBack(id) {
+      const e = equipment.find(x => x.id === id);
+      if (!e || !confirm(e.name + "\n\nرجعت المشروع؟ هترجع للعدد والتنبيهات.")) return;
+      // الاسم اللي متكتب في أوله «مشي - » بيرجع من غيرها
+      const err = await setEqLeft(id, { left_at: null, name: e.name.replace(/^مشي\s*-\s*/, "") || e.name }, "✅ المعدة رجعت للمعدات الشغالة");
+      if (err) appToast("❌ محصلش حفظ: " + err, true);
+    }
+
     async function deleteEq(id) {
       const e = equipment.find(x => x.id === id);
-      if (!confirm("متأكد إنك عايز تحذف " + e.name + " وكل مرفقاتها؟")) return;
+      if (!confirm("متأكد إنك عايز تحذف " + e.name + " وكل مرفقاتها؟\n\n⚠️ الحذف بيمسح كمان كل الديزل والأوفر تايم والخصم بتاعها." + (e.left_at ? "" : "\nلو المعدة مشيت من المشروع، دوس إلغاء وبعدين «🚪 المعدة مشيت»."))) return;
       const { error } = await db.from("equipment").delete().eq("id", id);
       if (error) { alert("❌ محصلش حذف: " + error.message); return; }
       const files = EQ_DOCS.map(d => e[d.key + "_file"]).concat([e.photo]).filter(Boolean).concat((e.other_files || []).map(f => f.path));
@@ -7576,6 +7651,7 @@
         r["مرفقات أخرى"] = (e.other_files || []).length;
         r["النوع"] = eqKind(e).label;
         r["القسم"] = e.department || "";
+        r["تاريخ المشي"] = e.left_at || "";
         return r;
       });
       const sheet = XLSX.utils.json_to_sheet(rows);
@@ -8887,10 +8963,12 @@
       eqMonth = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0");
       loadEqMonth();
     }
+    // في حساب الشهر: الشغالة كلها، واللي مشيت لو ليها حركة في الشهر ده
+    const eqInMonth = () => equipment.filter(e => !e.left_at || eqMonthRows.some(r => r.equipment_id === e.id));
     function renderEqMonth() {
       const box = document.getElementById("eqMonthView");
       if (!elReady) { box.innerHTML = '<div class="no-access" style="padding:16px"><b style="font-size:28px">🛠️</b>حساب الديزل والأوفر تايم والخصم محتاج سطر SQL في Supabase. شغّله وبعدين اعمل refresh.</div>'; return; }
-      const list = equipment.filter(e => !eqDeptFilter || (eqDeptFilter === "-" ? !(e.department || "").trim() : e.department === eqDeptFilter));
+      const list = eqInMonth().filter(e => !eqDeptFilter || (eqDeptFilter === "-" ? !(e.department || "").trim() : e.department === eqDeptFilter));
       const all = elTotals(eqMonthRows.filter(r => list.some(e => e.id === r.equipment_id)));
       const rowsOf = id => eqMonthRows.filter(r => r.equipment_id === id);
       const withData = list.filter(e => rowsOf(e.id).length);
@@ -8910,7 +8988,7 @@
         </div>
         ${eqMonthView === "day" ? eqDaysHtml(list) : `<div class="gm-card"><div class="pu-list">${sorted.map(e => { const t = elTotals(rowsOf(e.id)), has = rowsOf(e.id).length; return `<div class="pu-row pv em-row" style="${has ? "" : "opacity:.6"}" onclick="showEqProfile(${e.id}, '${eqMonth}')">
             <span class="pd em-ic">${kindSvg(eqKind(e))}</span>
-            <span class="pt"><b>${gmEsc(e.name)}</b><br><small>${has ? "📅 " + new Set(rowsOf(e.id).map(r => r.log_date)).size + " يوم · " : ""}${e.department ? deptOf(e.department).icon + " " + gmEsc(e.department) + " · " : ""}${e.driver ? "👤 " + gmEsc(e.driver) : ""}</small></span>
+            <span class="pt"><b>${gmEsc(e.name)}</b><br><small>${e.left_at ? leftTxt(e) + " · " : ""}${has ? "📅 " + new Set(rowsOf(e.id).map(r => r.log_date)).size + " يوم · " : ""}${e.department ? deptOf(e.department).icon + " " + gmEsc(e.department) + " · " : ""}${e.driver ? "👤 " + gmEsc(e.driver) : ""}</small></span>
             <span class="em-vals">${has ? Object.entries(EL_KINDS).map(([k, d]) => t[k] ? `<span style="color:${d.color}">${d.icon} ${elFmt(t, k)}</span>` : "").join("") : '<small style="color:#94a3b8">مفيش حركة</small>'}</span>
           </div>`; }).join("") || '<p style="color:#64748b">مفيش معدات</p>'}</div>
           <p class="gm-hint">💡 دوس على أي معدة تفتح ملفها وتسجّل الديزل والأوفر تايم والخصم.</p></div>`}`;
@@ -8946,10 +9024,10 @@
         </div>`;
     }
     function exportEqMonth() {
-      const rows = equipment.map(e => {
+      const rows = eqInMonth().map(e => {
         const t = elTotals(eqMonthRows.filter(r => r.equipment_id === e.id));
         const g = (k, u) => (t[k] || {})[u] || "";
-        return { "المعدة": e.name, "الشركة": e.company || "", "القسم": e.department || "", "السائق": e.driver || "", "ديزل (لتر)": g("diesel", "لتر"), "أوفر تايم (ساعة)": g("overtime", "ساعة"),
+        return { "المعدة": e.name, "الشركة": e.company || "", "القسم": e.department || "", "السائق": e.driver || "", "تاريخ المشي": e.left_at || "", "ديزل (لتر)": g("diesel", "لتر"), "أوفر تايم (ساعة)": g("overtime", "ساعة"),
           "خصم (ساعة)": g("deduction", "ساعة"), "خصم (يوم)": g("deduction", "يوم"), "خصم (ريال)": g("deduction", "ريال") };
       });
       const det = eqMonthRows.map(r => { const e = equipment.find(x => x.id === r.equipment_id) || {}; const d = EL_KINDS[r.kind] || {}; return { "التاريخ": r.log_date, "المعدة": e.name || "", "النوع": d.label || r.kind, "الكمية": elNum(r.qty), "الوحدة": r.unit || "", "ملاحظة": r.note || "" }; });
@@ -9508,7 +9586,7 @@
     // المعدات والسيارات + تنبيهات المستندات
     function renderDashDocs() {
       if (!document.getElementById("dashAlerts")) return;
-      const eqCnt = f => equipment.filter(e => eqState(e) === f).length;
+      const eqCnt = f => eqOn().filter(e => eqState(e) === f).length;
       const carSt = c => [expiryState(c.reg_expiry), expiryState(c.ins_expiry)];
       const carCnt = f => cars.filter(c => {
         const st = carSt(c);
@@ -9517,7 +9595,7 @@
 
       const tileSub = (bad, warn) => bad || warn
         ? `<small class="alert">⚠️ ${bad + warn} محتاج متابعة</small>` : `<small>✅ الورق كله سليم</small>`;
-      document.getElementById("tileEqNum").textContent = equipment.length;
+      document.getElementById("tileEqNum").textContent = eqOn().length;
       document.getElementById("tileEqSub").outerHTML = tileSub(eqCnt("bad"), eqCnt("warn")).replace("<small", '<small id="tileEqSub"');
       document.getElementById("tileCarsNum").textContent = cars.length;
       document.getElementById("tileCarsSub").outerHTML = tileSub(carCnt("bad"), carCnt("warn")).replace("<small", '<small id="tileCarsSub"');
@@ -9525,7 +9603,7 @@
       const box = (page, setter, f, cls, n, label) =>
         `<div class="stat click" onclick="showPage('${page}'); ${setter}('${f}')"><b style="color:${cls}">${n}</b>${label}</div>`;
       document.getElementById("dashEq").innerHTML =
-        box("moves", "eqFilterTo", "all", "#1e40af", equipment.length, "🏗️ إجمالي المعدات") +
+        box("moves", "eqFilterTo", "all", "#1e40af", eqOn().length, "🏗️ إجمالي المعدات") +
         box("moves", "eqFilterTo", "bad", "#c0392b", eqCnt("bad"), "⛔ فيها مستند منتهي") +
         box("moves", "eqFilterTo", "warn", "#b45309", eqCnt("warn"), "⏳ مستند قرب يخلص") +
         box("moves", "eqFilterTo", "ok", "#16a34a", eqCnt("ok"), "✅ ورقها سليم");
@@ -9541,7 +9619,7 @@
         if (["bad", "warn"].includes(expiryState(c[k])))
           items.push({ icon: "🚗", name: (c.car_type || "سيارة") + " — " + c.plate, doc: label, date: c[k], go: `showCarProfile(${c.id})` });
       }));
-      equipment.forEach(e => EQ_DOCS.filter(d => !d.num).forEach(d => {
+      eqOn().forEach(e => EQ_DOCS.filter(d => !d.num).forEach(d => {
         if (["bad", "warn"].includes(expiryState(e[eqField(d)])))
           items.push({ icon: kindSvg(eqKind(e)), name: e.name, doc: d.label, date: e[eqField(d)], go: `showEqProfile(${e.id})` });
       }));
@@ -9625,7 +9703,7 @@
         });
         Object.entries(m).forEach(([id, x]) => {
           const avg = x.before / 4, e = equipment.find(q => q.id === Number(id));
-          if (!e || x.n < 3 || !avg) return;
+          if (!e || e.left_at || x.n < 3 || !avg) return;
           const pct = Math.round((x.now - avg) / avg * 100);
           if (pct >= SMART.dieselPct && x.now - avg >= SMART.dieselMin)
             add("o", "⛽", `${e.name}: ديزل آخر 7 أيام ${Math.round(x.now)} لتر`, `متوسطها ${Math.round(avg)} لتر في الأسبوع · زيادة ${pct}%`, `showEqProfile(${e.id})`, "حساب الشهر");
